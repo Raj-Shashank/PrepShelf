@@ -105,21 +105,46 @@
         margin-left: auto;
         color: var(--muted);
         font-size: 0.9rem;
+        font-weight: 500;
       }
       .top .back:hover {
-        color: var(--blue);
+        color: var(--ink);
       }
-      .wrap {
+
+      .main {
         max-width: 1100px;
         margin: 0 auto;
-        padding: 32px 20px 80px;
+        padding: 32px 20px 64px;
       }
+      .crumb {
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin-bottom: 6px;
+      }
+      .crumb a:hover {
+        color: var(--blue);
+      }
+      h1.title {
+        font-size: clamp(1.6rem, 3vw, 2.2rem);
+        margin-bottom: 6px;
+      }
+      .sub {
+        color: var(--muted);
+        margin-bottom: 28px;
+      }
+
       .grid {
         display: grid;
-        grid-template-columns: 1.05fr 0.95fr;
+        grid-template-columns: 1.1fr 0.9fr;
         gap: 32px;
         align-items: start;
       }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
       .card {
         background: #fff;
         border: 1px solid var(--line);
@@ -127,25 +152,22 @@
         padding: 24px;
       }
       .card + .card {
-        margin-top: 16px;
+        margin-top: 20px;
       }
       .card h2 {
-        font-size: 1.05rem;
-        margin-bottom: 14px;
+        font-size: 1.15rem;
+        margin-bottom: 16px;
       }
+
       .field {
         display: flex;
         flex-direction: column;
         gap: 6px;
         margin-bottom: 14px;
       }
-      .field > label {
+      .field label {
         font-weight: 600;
-        font-size: 0.88rem;
-      }
-      .hint {
-        color: var(--muted);
-        font-size: 0.78rem;
+        font-size: 0.9rem;
       }
       .input {
         width: 100%;
@@ -153,43 +175,38 @@
         border: 1.5px solid var(--line);
         border-radius: 10px;
         background: #fff;
-        font-family: inherit;
         transition:
-          border-color 0.15s,
-          box-shadow 0.15s;
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
       }
       .input:focus {
         outline: none;
         border-color: var(--blue);
         box-shadow: 0 0 0 3px var(--blue-tint);
       }
-      .input.err {
-        border-color: var(--red);
-        box-shadow: 0 0 0 3px var(--red-tint);
+      .input[readonly] {
+        background: var(--paper);
+        color: var(--muted);
       }
-      .err-msg {
-        color: var(--red);
+      .field small.hint {
+        color: var(--muted);
         font-size: 0.8rem;
-        margin-top: 2px;
-        display: none;
       }
-      .err-msg.show {
-        display: block;
-      }
+
       .btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        padding: 12px 20px;
+        padding: 13px 22px;
         border-radius: 10px;
         border: 1.5px solid transparent;
         font-weight: 600;
         cursor: pointer;
-        font-family: inherit;
         text-decoration: none;
         white-space: nowrap;
         background: none;
+        font-family: inherit;
       }
       .btn-primary {
         background: var(--blue);
@@ -199,7 +216,7 @@
         background: var(--blue-dark);
       }
       .btn-primary:disabled {
-        background: #b6c0d6;
+        background: #b8c3e6;
         cursor: not-allowed;
       }
       .btn-ghost {
@@ -212,220 +229,334 @@
       .btn-block {
         width: 100%;
       }
-      .prod {
-        display: flex;
-        gap: 16px;
-        align-items: flex-start;
-      }
-      .prod-cover {
-        flex: none;
-        width: 80px;
-        height: 80px;
+      .btn-lg {
+        padding: 15px 26px;
+        font-size: 1rem;
         border-radius: 12px;
+      }
+
+      .summary {
+        position: sticky;
+        top: 88px;
+      }
+      @media (max-width: 900px) {
+        .summary {
+          position: static;
+        }
+      }
+      .summary-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 16px;
+      }
+      .cover {
+        flex: none;
+        width: 54px;
+        height: 68px;
+        border-radius: 8px;
+        background: var(--blue-tint);
+        color: var(--blue);
         display: grid;
         place-items: center;
+        font: 700 0.95rem var(--head);
+        text-align: center;
+        padding: 6px;
+        line-height: 1.1;
+        overflow: hidden;
+      }
+      .summary-head b {
         font-family: var(--head);
-        font-weight: 800;
-        font-size: 1.3rem;
-        background: var(--tint);
-        color: var(--tone);
+        font-size: 1rem;
+        line-height: 1.3;
+        display: block;
       }
-      .prod-title {
-        font: 700 1.05rem/1.3 var(--head);
-        margin-bottom: 4px;
-      }
-      .prod-meta {
-        font-size: 0.85rem;
+      .summary-head small {
         color: var(--muted);
+        font-size: 0.82rem;
+        display: block;
+        margin-top: 2px;
       }
       .row {
         display: flex;
         justify-content: space-between;
-        gap: 12px;
-        padding: 10px 0;
-        font-size: 0.95rem;
+        align-items: center;
+        padding: 8px 0;
+        font-size: 0.94rem;
       }
       .row + .row {
-        border-top: 1px solid var(--line);
+        border-top: 1px dashed var(--line);
+      }
+      .row.discount {
+        color: var(--green);
       }
       .row.total {
-        font-size: 1.15rem;
-        font-weight: 700;
-        padding-top: 14px;
-        margin-top: 4px;
         border-top: 2px solid var(--ink);
+        padding-top: 12px;
+        margin-top: 6px;
+        font-weight: 700;
+        font-size: 1.1rem;
       }
-      .row .price-final {
-        font-family: var(--head);
-        font-weight: 800;
-        font-size: 1.4rem;
+      .muted {
+        color: var(--muted);
       }
-      .row .price-final.free {
-        color: var(--green);
+      .strike {
+        text-decoration: line-through;
+        color: var(--muted);
+        margin-left: 6px;
+        font-weight: 400;
       }
-      .row .discount {
-        color: var(--green);
+
+      .benefits {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 8px;
       }
-      .coupon-row {
+      .benefits li {
         display: flex;
         gap: 8px;
         align-items: flex-start;
+        padding: 6px 0;
+        font-size: 0.92rem;
+        color: #2b3a55;
+      }
+      .benefits li::before {
+        content: "✓";
+        color: var(--green);
+        font-weight: 700;
+        flex: none;
+        margin-top: 1px;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 6px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        background: var(--paper);
+        color: var(--muted);
+        margin-right: 6px;
+      }
+      .badge.green {
+        background: var(--green-tint);
+        color: var(--green);
+      }
+      .badge.amber {
+        background: var(--amber-tint);
+        color: #8a5a00;
+      }
+      .badge.blue {
+        background: var(--blue-tint);
+        color: var(--blue);
+      }
+
+      .callout {
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 0.92rem;
+        margin-bottom: 16px;
+        border: 1px solid transparent;
+      }
+      .callout.info {
+        background: var(--blue-tint);
+        border-color: #cdd8f9;
+        color: var(--blue);
+      }
+      .callout.warn {
+        background: var(--amber-tint);
+        border-color: #f0dba8;
+        color: #7a5000;
+      }
+      .callout.error {
+        background: var(--red-tint);
+        border-color: #f5c7c1;
+        color: var(--red);
+      }
+      .callout.success {
+        background: var(--green-tint);
+        border-color: #b9e3cd;
+        color: var(--green);
+      }
+
+      .coupon-row {
+        display: flex;
+        gap: 8px;
       }
       .coupon-row .input {
         flex: 1;
-        text-transform: uppercase;
       }
-      .coupon-msg {
+      .coupon-row .btn {
+        padding: 11px 16px;
+      }
+
+      #coupon-status {
         margin-top: 8px;
-        font-size: 0.85rem;
-        padding: 8px 12px;
-        border-radius: 8px;
-        display: none;
+        font-size: 0.86rem;
+        min-height: 1em;
       }
-      .coupon-msg.show {
-        display: block;
-      }
-      .coupon-msg.ok {
-        background: var(--green-tint);
+      #coupon-status.ok {
         color: var(--green);
       }
-      .coupon-msg.bad {
-        background: var(--red-tint);
+      #coupon-status.bad {
         color: var(--red);
       }
-      .coupon-applied {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 12px;
-        background: var(--green-tint);
-        border-radius: 8px;
-        font-size: 0.88rem;
-        margin-top: 8px;
-        color: var(--green);
-        font-weight: 600;
+
+      .loading,
+      .error-block,
+      .success-block {
+        max-width: 560px;
+        margin: 64px auto;
+        padding: 40px 28px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        text-align: center;
       }
-      .coupon-applied button {
-        background: none;
-        border: 0;
-        color: var(--red);
-        font-weight: 700;
-        cursor: pointer;
-        font-size: 0.85rem;
-        margin-left: auto;
+      .loading {
+        color: var(--muted);
       }
       .spinner {
-        width: 14px;
-        height: 14px;
-        border: 2px solid rgba(255, 255, 255, 0.4);
-        border-top-color: #fff;
+        width: 32px;
+        height: 32px;
+        border: 3px solid var(--blue-tint);
+        border-top-color: var(--blue);
         border-radius: 50%;
-        animation: spin 0.7s linear infinite;
-        display: inline-block;
+        animation: spin 0.8s linear infinite;
+        margin: 0 auto 16px;
       }
       @keyframes spin {
         to {
           transform: rotate(360deg);
         }
       }
-      .success-wrap {
-        max-width: 560px;
-        margin: 60px auto;
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 20px;
-        padding: 40px;
-        text-align: center;
-        box-shadow: 0 24px 60px -30px rgba(22, 35, 59, 0.3);
-      }
       .success-icon {
-        width: 64px;
-        height: 64px;
+        width: 56px;
+        height: 56px;
         border-radius: 50%;
         background: var(--green-tint);
         color: var(--green);
         display: grid;
         place-items: center;
-        margin: 0 auto 20px;
-        font-size: 32px;
-      }
-      .success-wrap h1 {
-        font-size: 1.6rem;
-        margin-bottom: 10px;
-      }
-      .success-wrap p {
-        color: var(--muted);
-        margin-bottom: 24px;
-      }
-      .dl-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        padding: 15px 28px;
-        border-radius: 12px;
-        background: var(--blue);
-        color: #fff;
+        margin: 0 auto 16px;
+        font-size: 1.8rem;
         font-weight: 700;
-        font-size: 1.02rem;
-        text-decoration: none;
       }
-      .dl-btn:hover {
-        background: var(--blue-dark);
+      .success-block h2 {
+        font-size: 1.4rem;
+        margin-bottom: 8px;
       }
-      .tiny-note {
-        margin-top: 16px;
-        font-size: 0.85rem;
+      .success-block p {
         color: var(--muted);
+        margin-bottom: 20px;
       }
-      .alert {
-        background: var(--amber-tint);
-        border: 1px solid #f0dba8;
-        border-radius: 12px;
-        padding: 14px 16px;
-        font-size: 0.92rem;
-        margin-bottom: 18px;
+      .success-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
       }
-      .alert-err {
-        background: var(--red-tint);
-        border-color: #f5c6c0;
+      .error-block h2 {
+        font-size: 1.3rem;
+        margin-bottom: 8px;
         color: var(--red);
       }
-      .center {
-        text-align: center;
-        padding: 60px 20px;
+      .error-block p {
         color: var(--muted);
+        margin-bottom: 20px;
+        word-break: break-word;
       }
-      @media (max-width: 820px) {
-        .grid {
-          grid-template-columns: 1fr;
-        }
+      .secure {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: 0.82rem;
+        color: var(--muted);
+        margin-top: 14px;
+      }
+      .secure svg {
+        color: var(--green);
+      }
+
+      .link-arrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--blue);
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+      .link-arrow:hover {
+        text-decoration: underline;
+      }
+
+      .hidden {
+        display: none !important;
       }
     </style>
   </head>
   <body>
     <header class="top">
       <div class="wrap">
-        <a class="logo" href="/"
-          ><span class="logo-mark">📚</span
-          ><span id="siteName">PrepShelf</span></a
-        >
-        <a class="back" href="javascript:history.back()">← Back</a>
+        <a class="logo" href="/#/">
+          <span class="logo-mark">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z" />
+              <path d="M5 17a3 3 0 0 1 3-3h11" />
+            </svg>
+          </span>
+          <span id="brand-name">PrepShelf</span>
+        </a>
+        <a class="back" href="/#/">← Back to site</a>
       </div>
     </header>
 
-    <main id="main">
-      <div class="center">
-        <div
-          class="spinner"
-          style="
-            border-color: var(--line);
-            border-top-color: var(--blue);
-            width: 24px;
-            height: 24px;
-          "
-        ></div>
-        <p style="margin-top: 12px">Loading…</p>
+    <main class="main" id="main">
+      <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>Preparing your checkout…</p>
+      </div>
+
+      <div class="error-block hidden" id="error-block">
+        <h2 id="error-title">Something went wrong</h2>
+        <p id="error-msg"></p>
+        <div class="success-actions">
+          <a class="btn btn-ghost" href="/#/">Back to home</a>
+          <a class="btn btn-primary" href="/#/passes">See passes</a>
+        </div>
+      </div>
+
+      <div class="success-block hidden" id="success-block">
+        <div class="success-icon">✓</div>
+        <h2 id="success-title">Payment successful</h2>
+        <p id="success-msg"></p>
+        <div class="success-actions" id="success-actions"></div>
+      </div>
+
+      <div id="content" class="hidden">
+        <p class="crumb" id="crumb"></p>
+        <h1 class="title" id="page-h1">Checkout</h1>
+        <p class="sub" id="page-sub"></p>
+
+        <div class="grid">
+          <!-- LEFT: inputs / info -->
+          <div id="left-col"></div>
+
+          <!-- RIGHT: summary -->
+          <aside class="summary" id="summary"></aside>
+        </div>
       </div>
     </main>
 
@@ -433,7 +564,20 @@
       (function () {
         "use strict";
 
-        const $ = (s) => document.querySelector(s);
+        /* ============================================================
+           STATE
+        ============================================================ */
+        const TOKEN_KEY = "ps_customer_token";
+        let token = "";
+        let user = null;
+        let settings = {};
+        let mode = ""; // "pass" | "material"
+        let plan = null;
+        let material = null;
+        let coupon = { code: "", discount: 0, finalPrice: 0, valid: false };
+        let paying = false;
+
+        const $ = (s, r) => (r || document).querySelector(s);
         const esc = (s) =>
           String(s == null ? "" : s).replace(
             /[&<>"']/g,
@@ -446,536 +590,785 @@
                 "'": "&#39;",
               })[c],
           );
-        const fmtINR = (n) => "\u20B9" + Number(n || 0).toLocaleString("en-IN");
-        const tint = (h) =>
-          `--tint:hsl(${h || 220} 65% 94%);--tone:hsl(${h || 220} 55% 28%)`;
+        const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
-        const CUSTOMER_TOKEN_KEY = "ps_customer_token";
-        function customerToken() {
+        /* ============================================================
+           AUTH
+        ============================================================ */
+        function clearAndGoLogin() {
           try {
-            return localStorage.getItem(CUSTOMER_TOKEN_KEY) || "";
-          } catch (e) {
-            return "";
+            localStorage.removeItem(TOKEN_KEY);
+          } catch (e) {}
+          const next = location.pathname + location.search;
+          location.replace("/#/login?next=" + encodeURIComponent(next));
+        }
+
+        async function api(path, opts) {
+          opts = opts || {};
+          const headers = Object.assign(
+            {},
+            opts.body ? { "content-type": "application/json" } : {},
+            token ? { authorization: "Bearer " + token } : {},
+            opts.headers || {},
+          );
+          const res = await fetch(path, Object.assign({}, opts, { headers }));
+          if (res.status === 401) {
+            clearAndGoLogin();
+            throw new Error("Session expired");
           }
-        }
-
-        const state = {
-          material: null,
-          exam: null,
-          settings: null,
-          paymentsEnabled: false,
-          isFree: false,
-          coupon: null,
-          finalPrice: 0,
-          discount: 0,
-          paying: false,
-        };
-
-        function getIdFromUrl() {
-          const p = new URLSearchParams(location.search);
-          return p.get("id") || "";
-        }
-
-        function toast(msg) {
-          const t = document.createElement("div");
-          t.textContent = msg;
-          t.style.cssText =
-            "position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#16233b;color:#fff;padding:12px 20px;border-radius:10px;opacity:0;transition:.2s;z-index:999;max-width:90vw;font-weight:500";
-          document.body.appendChild(t);
-          requestAnimationFrame(() => {
-            t.style.opacity = "1";
-            t.style.transform = "translate(-50%,0)";
-          });
-          setTimeout(() => {
-            t.style.opacity = "0";
-            t.style.transform = "translate(-50%,20px)";
-            setTimeout(() => t.remove(), 300);
-          }, 2800);
-        }
-
-        async function apiGet(path) {
-          const r = await fetch(path);
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
-        }
-        async function apiPost(path, body) {
-          const token = customerToken();
-          const headers = { "content-type": "application/json" };
-          if (token) headers.authorization = "Bearer " + token;
-          const r = await fetch(path, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(body),
-          });
-          const data = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(data.error || "Request failed");
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (!res.ok) {
+            const err = new Error(data.error || "Request failed");
+            err.status = res.status;
+            throw err;
+          }
           return data;
         }
 
-        async function init() {
-          const id = getIdFromUrl();
-          if (!id)
-            return renderError(
-              "No product selected. Please open this page from a book.",
-            );
-
-          try {
-            const [settings, material] = await Promise.all([
-              apiGet("/api/settings"),
-              apiGet("/api/material/" + encodeURIComponent(id)),
-            ]);
-            state.settings = settings || {};
-            state.material = material;
-            state.paymentsEnabled = !!(
-              settings.paymentsEnabled ||
-              (settings.razorpay && settings.razorpay.enabled)
-            );
-            state.isFree = !(material.price > 0);
-
-            if (material.exam) {
-              try {
-                const exams = await apiGet("/api/exams");
-                state.exam = exams.find((e) => e.id === material.exam) || null;
-              } catch (e) {}
-            }
-
-            document.getElementById("siteName").textContent =
-              settings.siteName || "PrepShelf";
-
-            if (state.isFree) {
-              document.title =
-                "Download — " +
-                material.title +
-                " | " +
-                (settings.siteName || "PrepShelf");
-              state.finalPrice = 0;
-              renderFreeCheckout();
-            } else {
-              document.title =
-                "Checkout — " +
-                material.title +
-                " | " +
-                (settings.siteName || "PrepShelf");
-              state.finalPrice = material.price;
-              renderPaidCheckout();
-            }
-          } catch (e) {
-            console.error(e);
-            renderError("Could not load this product. Please try again.");
-          }
+        /* ============================================================
+           RENDER HELPERS
+        ============================================================ */
+        function showLoading() {
+          $(".loading").classList.remove("hidden");
+          $("#content").classList.add("hidden");
+          $("#error-block").classList.add("hidden");
+          $("#success-block").classList.add("hidden");
         }
-
-        function renderError(msg) {
-          $("#main").innerHTML =
-            '<div class="center"><div class="alert alert-err" style="display:inline-block">' +
-            esc(msg) +
-            '</div><p style="margin-top:20px"><a class="btn btn-ghost" href="/">← Back to home</a></p></div>';
+        function showContent() {
+          $(".loading").classList.add("hidden");
+          $("#content").classList.remove("hidden");
         }
-
-        /* ---------- Customer form (shared) ---------- */
-        function formHtml() {
-          const loggedIn = !!customerToken();
-          return `
-      <div class="card">
-        <h2>Your details</h2>
-        ${
-          loggedIn
-            ? ""
-            : `<div class="alert" style="margin-bottom:14px;font-size:.88rem">
-          <b>Tip:</b> <a href="/#/login" style="color:var(--blue);font-weight:600">Log in</a>
-          before buying to keep every invoice and download in one place.
-        </div>`
+        function showError(title, msg) {
+          $(".loading").classList.add("hidden");
+          $("#content").classList.add("hidden");
+          $("#success-block").classList.add("hidden");
+          $("#error-title").textContent = title || "Something went wrong";
+          $("#error-msg").textContent = msg || "";
+          $("#error-block").classList.remove("hidden");
         }
-        <form id="pay-form" novalidate>
-          <div class="field">
-            <label for="f-name">Full name</label>
-            <input class="input" id="f-name" name="name" autocomplete="name" placeholder="e.g. Priya Sharma" required>
-            <small class="err-msg" data-err="name"></small>
-          </div>
-          <div class="field">
-            <label for="f-email">Email address</label>
-            <input class="input" id="f-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-            <small class="hint">We'll email your receipt and download link.</small>
-            <small class="err-msg" data-err="email"></small>
-          </div>
-          <div class="field">
-            <label for="f-phone">Phone number</label>
-            <input class="input" id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="9876543210" required>
-            <small class="hint">10–15 digits. Include country code if outside India.</small>
-            <small class="err-msg" data-err="phone"></small>
-          </div>
-        </form>
-      </div>`;
+        function showSuccess(title, msg, actionsHtml) {
+          $(".loading").classList.add("hidden");
+          $("#content").classList.add("hidden");
+          $("#error-block").classList.add("hidden");
+          $("#success-title").textContent = title;
+          $("#success-msg").textContent = msg || "";
+          $("#success-actions").innerHTML = actionsHtml || "";
+          $("#success-block").classList.remove("hidden");
         }
-
-        function productHtml() {
-          const m = state.material,
-            e = state.exam;
-          return `
-      <div class="prod">
-        <div class="prod-cover" style="${tint(e ? e.hue : 220)}">${esc(e ? e.short : "PDF")}</div>
-        <div>
-          <div class="prod-title">${esc(m.title)}</div>
-          <div class="prod-meta">${esc(m.type)} · ${esc(m.language)}${m.pages ? " · " + m.pages + " pages" : ""}</div>
-        </div>
-      </div>`;
-        }
-
-        /* ---------- FREE flow ---------- */
-        function renderFreeCheckout() {
-          $("#main").innerHTML = `
-      <div class="wrap">
-        <div class="grid">
-          <div>${formHtml()}</div>
-          <div>
-            <div class="card">
-              <h2>Order summary</h2>
-              ${productHtml()}
-              <div style="margin-top:18px">
-                <div class="row"><span>Price</span><span class="discount" style="font-weight:700">Free</span></div>
-                <div class="row total"><span>Total</span><span class="price-final free">Free</span></div>
-              </div>
-              <button class="btn btn-primary btn-block" id="download-btn" style="margin-top:18px">
-                <span id="pay-btn-label">Download now</span>
-              </button>
-              <p class="tiny-note">Your download will start automatically. No payment required.</p>
-            </div>
-          </div>
-        </div>
-      </div>`;
-          $("#download-btn").addEventListener("click", submitFree);
-        }
-
-        async function submitFree() {
-          if (state.paying) return;
-          const customer = validateForm();
-          if (!customer) return;
-          state.paying = true;
-          const btn = $("#download-btn");
-          btn.disabled = true;
-          btn.innerHTML = '<span class="spinner"></span> Preparing download…';
-
-          try {
-            const r = await apiPost("/api/free/register", {
-              materialId: state.material.id,
-              customer,
-            });
-            if (r.ok && r.downloadUrl) {
-              renderSuccess(r.downloadUrl, null);
-              triggerDownload(r.downloadUrl);
-            } else {
-              throw new Error("Could not prepare download");
-            }
-          } catch (e) {
-            console.error(e);
-            state.paying = false;
-            btn.disabled = false;
-            btn.innerHTML = "Download now";
-            toast(e.message || "Could not start download");
-          }
-        }
-
-        /* ---------- PAID flow ---------- */
-        function renderPaidCheckout() {
-          $("#main").innerHTML = `
-      <div class="wrap">
-        <div class="grid">
-          <div>
-            ${formHtml()}
-            <div class="card">
-              <h2>Have a coupon?</h2>
-              <div id="coupon-area">
-                <div class="coupon-row">
-                  <input class="input" id="coupon-input" placeholder="Enter code" maxlength="24" style="text-transform:uppercase">
-                  <button class="btn btn-ghost" id="apply-coupon" type="button">Apply</button>
-                </div>
-                <div class="coupon-msg" id="coupon-msg"></div>
-              </div>
-            </div>
-          </div>
-          <div>
-            <div class="card">
-              <h2>Order summary</h2>
-              ${productHtml()}
-              <div style="margin-top:18px">
-                <div class="row"><span>Price</span><span>${fmtINR(state.material.price)}</span></div>
-                <div class="row" id="row-discount" style="display:none"><span>Coupon discount</span><span class="discount" id="discount-amt">—</span></div>
-                <div class="row total"><span>Total</span><span class="price-final" id="final-price">${fmtINR(state.finalPrice)}</span></div>
-              </div>
-              ${state.paymentsEnabled ? "" : '<div class="alert alert-err" style="margin-top:16px"><b>Payments not configured.</b> Ask the site owner to add Razorpay keys in .env.</div>'}
-              <button class="btn btn-primary btn-block" id="pay-btn" style="margin-top:18px" ${state.paymentsEnabled ? "" : "disabled"}>
-                <span id="pay-btn-label">Pay ${fmtINR(state.finalPrice)}</span>
-              </button>
-              <p class="tiny-note">You will be redirected to Razorpay's secure checkout. We never see your card details.</p>
-            </div>
-          </div>
-        </div>
-      </div>`;
-
-          $("#apply-coupon").addEventListener("click", applyCoupon);
-          $("#coupon-input").addEventListener("input", () => {
-            $("#coupon-input").value = $("#coupon-input").value.toUpperCase();
-          });
-          $("#coupon-input").addEventListener("keypress", (ev) => {
-            if (ev.key === "Enter") {
-              ev.preventDefault();
-              applyCoupon();
-            }
-          });
-          $("#pay-btn").addEventListener("click", submitPayment);
-        }
-
-        async function applyCoupon() {
-          const code = $("#coupon-input").value.trim().toUpperCase();
-          const msg = $("#coupon-msg");
-          if (!code) {
-            msg.className = "coupon-msg bad show";
-            msg.textContent = "Please enter a coupon code";
+        function errorBanner(msg) {
+          const box = $("#form-errors");
+          if (!box) {
+            alert(msg);
             return;
           }
-          $("#apply-coupon").disabled = true;
-          msg.className = "coupon-msg";
-          msg.textContent = "";
-
-          try {
-            const r = await apiPost("/api/coupon/validate", {
-              code,
-              materialId: state.material.id,
-            });
-            if (!r.valid) {
-              msg.className = "coupon-msg bad show";
-              msg.textContent = r.message || "Invalid coupon";
-              state.coupon = null;
-              state.discount = 0;
-              state.finalPrice = state.material.price;
-              updatePrices();
-              return;
-            }
-            state.coupon = r.code;
-            state.discount = r.discount;
-            state.finalPrice = r.finalPrice;
-            updatePrices();
-            $("#coupon-area").innerHTML =
-              '<div class="coupon-applied">✓ ' +
-              esc(r.code) +
-              " applied — " +
-              esc(r.message) +
-              '<button type="button" id="remove-coupon">Remove</button></div>';
-            $("#remove-coupon").addEventListener("click", removeCoupon);
-          } catch (e) {
-            msg.className = "coupon-msg bad show";
-            msg.textContent = e.message || "Could not apply coupon";
-          } finally {
-            $("#apply-coupon").disabled = false;
+          box.textContent = msg;
+          box.classList.remove("hidden");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        function clearBanner() {
+          const box = $("#form-errors");
+          if (box) {
+            box.textContent = "";
+            box.classList.add("hidden");
           }
         }
 
-        function removeCoupon() {
-          state.coupon = null;
-          state.discount = 0;
-          state.finalPrice = state.material.price;
-          updatePrices();
-          $("#coupon-area").innerHTML =
-            '<div class="coupon-row"><input class="input" id="coupon-input" placeholder="Enter code" maxlength="24" style="text-transform:uppercase"><button class="btn btn-ghost" id="apply-coupon" type="button">Apply</button></div><div class="coupon-msg" id="coupon-msg"></div>';
-          $("#apply-coupon").addEventListener("click", applyCoupon);
-          $("#coupon-input").addEventListener("input", () => {
-            $("#coupon-input").value = $("#coupon-input").value.toUpperCase();
-          });
-          $("#coupon-input").addEventListener("keypress", (ev) => {
-            if (ev.key === "Enter") {
-              ev.preventDefault();
-              applyCoupon();
-            }
-          });
-        }
-
-        function updatePrices() {
-          const fp = $("#final-price");
-          const rd = $("#row-discount");
-          const da = $("#discount-amt");
-          const lbl = $("#pay-btn-label");
-          if (fp) fp.textContent = fmtINR(state.finalPrice);
-          if (rd) rd.style.display = state.discount > 0 ? "flex" : "none";
-          if (da) da.textContent = "− " + fmtINR(state.discount);
-          if (lbl) lbl.textContent = "Pay " + fmtINR(state.finalPrice);
-        }
-
-        async function submitPayment() {
-          if (state.paying) return;
-          const customer = validateForm();
-          if (!customer) return;
-          if (!state.paymentsEnabled) return toast("Payments not configured");
-
-          state.paying = true;
-          const btn = $("#pay-btn");
-          btn.disabled = true;
-          btn.innerHTML = '<span class="spinner"></span> Opening checkout…';
+        /* ============================================================
+           BOOT
+        ============================================================ */
+        async function boot() {
+          showLoading();
 
           try {
-            const order = await apiPost("/api/pay/order", {
-              materialId: state.material.id,
-              customer,
-              couponCode: state.coupon || "",
-            });
-
-            if (!window.Razorpay) {
-              state.paying = false;
-              btn.disabled = false;
-              btn.innerHTML = "Pay " + fmtINR(state.finalPrice);
-              return toast(
-                "Payment library failed to load. Check your connection and refresh.",
-              );
-            }
-
-            const opts = {
-              key: order.keyId,
-              amount: order.amount,
-              currency: order.currency,
-              name: state.settings.siteName || "PrepShelf",
-              description: state.material.title,
-              order_id: order.orderId,
-              prefill: {
-                name: customer.name,
-                email: customer.email,
-                contact: customer.phone,
-              },
-              theme: { color: "#1e45d6" },
-              modal: {
-                ondismiss: function () {
-                  state.paying = false;
-                  btn.disabled = false;
-                  btn.innerHTML = "Pay " + fmtINR(state.finalPrice);
-                  toast("Payment cancelled");
-                },
-              },
-              handler: async function (response) {
-                btn.innerHTML = '<span class="spinner"></span> Verifying…';
-                try {
-                  const v = await apiPost("/api/pay/verify", {
-                    orderId: response.razorpay_order_id,
-                    paymentId: response.razorpay_payment_id,
-                    signature: response.razorpay_signature,
-                  });
-                  if (v.ok && v.downloadUrl) {
-                    renderSuccess(v.downloadUrl, response.razorpay_payment_id);
-                    triggerDownload(v.downloadUrl);
-                  } else {
-                    throw new Error("Verification failed");
-                  }
-                } catch (e) {
-                  console.error(e);
-                  renderError(
-                    "Payment succeeded but verification failed. Contact support with your payment ID: " +
-                      response.razorpay_payment_id,
-                  );
-                }
-              },
-            };
-
-            const rzp = new window.Razorpay(opts);
-            rzp.on("payment.failed", function (resp) {
-              console.error("payment.failed", resp.error);
-              state.paying = false;
-              btn.disabled = false;
-              btn.innerHTML = "Pay " + fmtINR(state.finalPrice);
-              toast(
-                "Payment failed. " +
-                  (resp.error && resp.error.description
-                    ? resp.error.description
-                    : ""),
-              );
-            });
-            rzp.open();
+            token = localStorage.getItem(TOKEN_KEY) || "";
           } catch (e) {
-            console.error(e);
-            state.paying = false;
-            btn.disabled = false;
-            btn.innerHTML = "Pay " + fmtINR(state.finalPrice);
-            toast(e.message || "Could not start payment");
+            token = "";
           }
-        }
+          if (!token) return clearAndGoLogin();
 
-        /* ---------- Validation ---------- */
-        function validateForm() {
-          const name = $("#f-name").value.trim();
-          const email = $("#f-email").value.trim().toLowerCase();
-          const phone = $("#f-phone").value.trim();
-          const errs = {};
+          const params = new URLSearchParams(location.search);
+          const planId = params.get("plan");
+          const materialId = params.get("id");
+          if (!planId && !materialId) {
+            return showError(
+              "Nothing to check out",
+              "Open a pass or a study pack first.",
+            );
+          }
 
-          if (name.length < 2 || name.length > 60)
-            errs.name = "Please enter your full name (2–60 characters)";
-          else if (!/^[A-Za-z\s.'-]+$/.test(name))
-            errs.name = "Only letters, spaces, and . ' - allowed";
+          try {
+            const [s, me] = await Promise.all([
+              fetch("/api/settings").then((r) => r.json()),
+              api("/api/customer/me"),
+            ]);
+            settings = s || {};
+            user = me.user || {};
+          } catch (e) {
+            return clearAndGoLogin();
+          }
 
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-            errs.email = "Please enter a valid email address";
-          else if (email.length > 120) errs.email = "Email is too long";
+          const brand = settings.siteName || "PrepShelf";
+          $("#brand-name").textContent = brand;
+          document.title = "Checkout · " + brand;
 
-          const digits = phone.replace(/[^\d+]/g, "");
-          const plain = digits.replace(/^\+/, "");
-          if (plain.length < 10 || plain.length > 15)
-            errs.phone = "Phone must be 10–15 digits";
-          else if (!/^\d+$/.test(plain)) errs.phone = "Digits only";
-
-          ["name", "email", "phone"].forEach((k) => {
-            const el = document.querySelector('[data-err="' + k + '"]');
-            const inp = $("#f-" + k);
-            if (errs[k]) {
-              el.textContent = errs[k];
-              el.classList.add("show");
-              inp.classList.add("err");
+          try {
+            if (planId) {
+              mode = "pass";
+              await loadPlan(planId);
+              renderPassMode();
             } else {
-              el.textContent = "";
-              el.classList.remove("show");
-              inp.classList.remove("err");
+              mode = "material";
+              await loadMaterial(materialId);
+              const owned = await checkMaterialOwnership();
+              if (owned) {
+                return showOwnedRedirect();
+              }
+              if (materialCoveredByPass()) {
+                return showPassCoveredRedirect();
+              }
+              renderMaterialMode();
             }
+            showContent();
+          } catch (e) {
+            showError(
+              "Checkout not available",
+              e && e.message ? e.message : "",
+            );
+          }
+        }
+
+        /* ============================================================
+           LOAD PASS / MATERIAL
+        ============================================================ */
+        async function loadPlan(planId) {
+          const passes = settings.passes || {};
+          const list = Array.isArray(passes.plans) ? passes.plans : [];
+          plan = list.find(
+            (p) =>
+              p &&
+              p.id === planId &&
+              p.enabled !== false &&
+              Number(p.price) >= 0,
+          );
+
+          // Legacy bundle fallback
+          if (!plan) {
+            const b = settings.bundle || {};
+            if (
+              b.enabled !== false &&
+              Number(b.price) > 0 &&
+              (planId === "annual" ||
+                planId === "yearly" ||
+                planId === "bundle")
+            ) {
+              plan = {
+                id: "annual",
+                name: "Annual",
+                price: Number(b.price),
+                mrp: Number(b.mrp) || 0,
+                interval: "year",
+                durationDays: 365,
+                benefits: String(b.points || "")
+                  .split("\n")
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+              };
+            }
+          }
+          if (!plan) throw new Error("This plan is not available.");
+          if (!(Number(plan.price) > 0))
+            throw new Error("This plan cannot be purchased.");
+        }
+
+        async function loadMaterial(id) {
+          const res = await fetch("/api/material/" + encodeURIComponent(id));
+          if (!res.ok) throw new Error("Material not found.");
+          const m = await res.json();
+          if (!m || !m.id) throw new Error("Material not found.");
+          if (!(m.price > 0)) {
+            // Free — no checkout needed
+            location.replace("/#/material/" + encodeURIComponent(m.id));
+            throw new Error("This pack is free — download it from its page.");
+          }
+          material = m;
+        }
+
+        async function checkMaterialOwnership() {
+          try {
+            const orders = await api("/api/customer/orders");
+            return (orders || []).some(
+              (o) =>
+                o.materialId === material.id &&
+                (o.status === "paid" || o.status === "free"),
+            );
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function materialCoveredByPass() {
+          if (!user || !user.pass || !user.pass.active) return false;
+          const exp = new Date(user.pass.expiresAt).getTime();
+          if (!(exp > Date.now())) return false;
+          const scope = user.pass.examIds || [];
+          return scope.length === 0 || scope.indexOf(material.exam) !== -1;
+        }
+
+        function showOwnedRedirect() {
+          showSuccess(
+            "You already own this",
+            "Use the download button on the material page.",
+            `<a class="btn btn-primary" href="/#/material/${esc(material.id)}">Open material page</a>
+             <a class="btn btn-ghost" href="/#/account">My account</a>`,
+          );
+        }
+        function showPassCoveredRedirect() {
+          showSuccess(
+            "Your pass covers this",
+            "Your " +
+              (user.pass.planName || "All-Exam") +
+              " pass is active till " +
+              new Date(user.pass.expiresAt).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              }) +
+              ".",
+            `<a class="btn btn-primary" href="/#/material/${esc(material.id)}">Download with pass</a>`,
+          );
+        }
+
+        /* ============================================================
+           RENDER: PASS MODE
+        ============================================================ */
+        function renderPassMode() {
+          const p = plan;
+          const durationText =
+            p.interval === "month"
+              ? "1 month"
+              : p.interval === "year"
+                ? "12 months"
+                : p.durationDays + " days";
+          $("#crumb").innerHTML =
+            '<a href="/#/passes">Passes</a> / ' + esc(p.name);
+          $("#page-h1").textContent = "Get the " + p.name + " pass";
+          $("#page-sub").textContent =
+            "Unlocks every paid pack while active. New material is included automatically.";
+
+          // Extend notice if user already has a pass
+          const hasActive =
+            user.pass &&
+            user.pass.active &&
+            new Date(user.pass.expiresAt).getTime() > Date.now();
+          const extendNote = hasActive
+            ? `<div class="callout info">
+                You already have a <b>${esc(user.pass.planName || "pass")}</b>
+                valid till
+                <b>${new Date(user.pass.expiresAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</b>.
+                This purchase will <b>extend</b> your current expiry by ${esc(durationText)}.
+              </div>`
+            : "";
+
+          $("#left-col").innerHTML = `
+            <div id="form-errors" class="callout error hidden"></div>
+            ${extendNote}
+            <div class="card">
+              <h2>What you get</h2>
+              <ul class="benefits">
+                ${(p.benefits || []).map((b) => `<li>${esc(b)}</li>`).join("")}
+              </ul>
+              <p class="muted" style="margin-top:12px;font-size:.9rem">
+                Tied to your account — <b>${esc(user.email || "")}</b>.
+                Sign in on any device to use it.
+              </p>
+            </div>
+            <div class="card">
+              <h2>Payment</h2>
+              <p class="muted" style="font-size:.94rem;margin-bottom:16px">
+                You'll be redirected to Razorpay's secure checkout.
+              </p>
+              <button
+                type="button"
+                class="btn btn-primary btn-block btn-lg"
+                id="pay-btn"
+              >
+                Pay ${fmtINR(p.price)} →
+              </button>
+              <div class="secure">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+                Secured by Razorpay · PCI-DSS compliant
+              </div>
+            </div>
+          `;
+
+          $("#summary").innerHTML = `
+            <div class="card">
+              <h2>Order summary</h2>
+              <div class="summary-head">
+                <div class="cover">${esc((p.name || "P").slice(0, 2).toUpperCase())}</div>
+                <div>
+                  <b>${esc(p.name)} pass</b>
+                  <small>${esc(durationText)} · all exams</small>
+                </div>
+              </div>
+              <div class="row">
+                <span>${esc(p.name)} pass</span>
+                <span>${fmtINR(p.price)}</span>
+              </div>
+              ${
+                Number(p.mrp) > Number(p.price)
+                  ? `<div class="row discount">
+                       <span>You save</span>
+                       <span>− ${fmtINR(Number(p.mrp) - Number(p.price))}</span>
+                     </div>`
+                  : ""
+              }
+              <div class="row total">
+                <span>Total</span>
+                <span>${fmtINR(p.price)}</span>
+              </div>
+            </div>
+            <div class="card">
+              <p class="muted" style="font-size:.86rem">
+                By continuing you agree this pass is bound to your account
+                and provides a licence to download material while active.
+                Downloads before expiry stay in your account.
+              </p>
+            </div>
+          `;
+
+          $("#pay-btn").addEventListener("click", payPass);
+        }
+
+        /* ============================================================
+           RENDER: MATERIAL MODE
+        ============================================================ */
+        function renderMaterialMode() {
+          const m = material;
+          $("#crumb").innerHTML =
+            '<a href="/#/materials">Study material</a> / ' +
+            '<a href="/#/material/' +
+            esc(m.id) +
+            '">' +
+            esc(m.title) +
+            "</a>";
+          $("#page-h1").textContent = "Complete your purchase";
+          $("#page-sub").textContent =
+            "Enter billing details, then pay securely with Razorpay.";
+
+          const prefillName = user.name || "";
+          const prefillEmail = user.email || "";
+
+          $("#left-col").innerHTML = `
+            <div id="form-errors" class="callout error hidden"></div>
+            <form id="buy-form" class="card" novalidate>
+              <h2>Billing details</h2>
+              <div class="field">
+                <label for="f-name">Full name</label>
+                <input class="input" id="f-name" name="name"
+                  value="${esc(prefillName)}" required autocomplete="name">
+              </div>
+              <div class="field">
+                <label for="f-email">Email</label>
+                <input class="input" id="f-email" type="email" name="email"
+                  value="${esc(prefillEmail)}" required autocomplete="email"
+                  ${prefillEmail ? "readonly" : ""}>
+                <small class="hint">Your invoice and download link go to this email.</small>
+              </div>
+              <div class="field">
+                <label for="f-phone">Phone</label>
+                <input class="input" id="f-phone" type="tel" name="phone"
+                  required autocomplete="tel"
+                  placeholder="10-digit mobile number">
+                <small class="hint">Only used for payment and support.</small>
+              </div>
+
+              <h2 style="margin-top:22px">Coupon</h2>
+              <div class="coupon-row">
+                <input class="input" id="f-coupon" placeholder="Enter coupon code"
+                  autocomplete="off" spellcheck="false">
+                <button type="button" class="btn btn-ghost" id="apply-coupon">Apply</button>
+              </div>
+              <div id="coupon-status"></div>
+            </form>
+
+            <div class="card">
+              <button
+                type="button"
+                class="btn btn-primary btn-block btn-lg"
+                id="pay-btn"
+              >
+                Pay ${fmtINR(m.price)} →
+              </button>
+              <div class="secure">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </svg>
+                Secured by Razorpay · PCI-DSS compliant
+              </div>
+            </div>
+          `;
+
+          $("#summary").innerHTML = `
+            <div class="card">
+              <h2>Order summary</h2>
+              <div class="summary-head">
+                <div class="cover">${esc((m.type || "PDF").slice(0, 4).toUpperCase())}</div>
+                <div>
+                  <b>${esc(m.title)}</b>
+                  <small>
+                    ${esc(m.type || "")}${m.language ? " · " + esc(m.language) : ""}${m.pages ? " · " + m.pages + " pages" : ""}
+                  </small>
+                </div>
+              </div>
+              <div class="row">
+                <span>Subtotal</span>
+                <span>${fmtINR(m.price)}</span>
+              </div>
+              <div class="row discount hidden" id="discount-row">
+                <span>Coupon discount</span>
+                <span id="discount-amt">− ₹0</span>
+              </div>
+              <div class="row total">
+                <span>Total</span>
+                <span id="total-amt">${fmtINR(m.price)}</span>
+              </div>
+            </div>
+            <div class="card">
+              <p class="muted" style="font-size:.86rem;margin-bottom:12px">
+                Also applies to every new pack while it's active, including
+                future drops.
+              </p>
+              <a class="link-arrow" href="/#/passes">Save more with a pass →</a>
+            </div>
+          `;
+
+          $("#apply-coupon").addEventListener("click", applyCoupon);
+          $("#pay-btn").addEventListener("click", payMaterial);
+        }
+
+        /* ============================================================
+           COUPON
+        ============================================================ */
+        async function applyCoupon() {
+          const input = $("#f-coupon");
+          const status = $("#coupon-status");
+          const code = (input.value || "").trim().toUpperCase();
+          if (!code) {
+            coupon = {
+              code: "",
+              discount: 0,
+              finalPrice: material.price,
+              valid: false,
+            };
+            resetCouponUI();
+            return;
+          }
+          status.className = "";
+          status.textContent = "Checking…";
+          try {
+            const r = await fetch("/api/coupon/validate", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ code, materialId: material.id }),
+            });
+            const data = await r.json();
+            if (data.valid) {
+              coupon = {
+                code: data.code,
+                discount: Number(data.discount) || 0,
+                finalPrice: Number(data.finalPrice) || material.price,
+                valid: true,
+              };
+              status.className = "ok";
+              status.textContent = data.message || "Coupon applied";
+              updateTotals();
+            } else {
+              coupon = {
+                code: "",
+                discount: 0,
+                finalPrice: material.price,
+                valid: false,
+              };
+              status.className = "bad";
+              status.textContent = data.message || "Invalid coupon";
+              updateTotals();
+            }
+          } catch (e) {
+            coupon = {
+              code: "",
+              discount: 0,
+              finalPrice: material.price,
+              valid: false,
+            };
+            status.className = "bad";
+            status.textContent = "Could not check the coupon";
+            updateTotals();
+          }
+        }
+
+        function resetCouponUI() {
+          const status = $("#coupon-status");
+          if (status) {
+            status.className = "";
+            status.textContent = "";
+          }
+          updateTotals();
+        }
+
+        function updateTotals() {
+          const totalEl = $("#total-amt");
+          const discountEl = $("#discount-row");
+          const discountAmt = $("#discount-amt");
+          const payBtn = $("#pay-btn");
+          if (!totalEl) return;
+          const final = coupon.valid ? coupon.finalPrice : material.price;
+          totalEl.textContent = fmtINR(final);
+          if (coupon.valid && coupon.discount > 0) {
+            discountEl.classList.remove("hidden");
+            discountAmt.textContent = "− " + fmtINR(coupon.discount);
+          } else {
+            discountEl.classList.add("hidden");
+          }
+          if (payBtn) payBtn.innerHTML = "Pay " + fmtINR(final) + " →";
+        }
+
+        /* ============================================================
+           PAYMENT — PASS
+        ============================================================ */
+        async function payPass() {
+          if (paying) return;
+          clearBanner();
+          paying = true;
+          togglePayBtn(true, "Starting…");
+          try {
+            const data = await api(
+              "/api/customer/passes/" +
+                encodeURIComponent(plan.id) +
+                "/checkout",
+              { method: "POST" },
+            );
+            if (!data || !data.orderId) {
+              throw new Error("Could not start the checkout.");
+            }
+            openRazorpay(data, async (resp) => {
+              try {
+                const confirmed = await api("/api/customer/passes/confirm", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    razorpay_order_id: resp.razorpay_order_id,
+                    razorpay_payment_id: resp.razorpay_payment_id,
+                    razorpay_signature: resp.razorpay_signature,
+                  }),
+                });
+                const pass = (confirmed && confirmed.pass) || {};
+                const expText = pass.expiresAt
+                  ? new Date(pass.expiresAt).toLocaleDateString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "";
+                showSuccess(
+                  "Pass active 🎉",
+                  "Your " +
+                    (pass.planName || plan.name) +
+                    " pass is active" +
+                    (expText ? " till " + expText : "") +
+                    ". Every paid pack is unlocked.",
+                  `<a class="btn btn-primary" href="/#/materials">Browse study material</a>
+                   <a class="btn btn-ghost" href="/#/account">My account</a>`,
+                );
+              } catch (e) {
+                showError(
+                  "Payment received, but confirmation failed",
+                  (e && e.message) ||
+                    "Your payment may have gone through. Contact support with your email so we can verify and activate the pass.",
+                );
+              }
+            });
+          } catch (e) {
+            errorBanner((e && e.message) || "Could not start checkout.");
+            togglePayBtn(false);
+            paying = false;
+          }
+        }
+
+        /* ============================================================
+           PAYMENT — MATERIAL
+        ============================================================ */
+        async function payMaterial() {
+          if (paying) return;
+          clearBanner();
+          const form = $("#buy-form");
+          if (!form) return;
+
+          const name = (form.elements.name.value || "").trim();
+          const email = (form.elements.email.value || "").trim().toLowerCase();
+          const phone = (form.elements.phone.value || "").trim();
+
+          if (name.length < 2)
+            return errorBanner("Please enter your full name.");
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+            return errorBanner("Please enter a valid email address.");
+          const digits = phone.replace(/[^\d+]/g, "").replace(/^\+/, "");
+          if (digits.length < 10 || digits.length > 15)
+            return errorBanner("Please enter a valid phone number.");
+
+          paying = true;
+          togglePayBtn(true, "Starting…");
+          try {
+            const data = await api("/api/pay/order", {
+              method: "POST",
+              body: JSON.stringify({
+                materialId: material.id,
+                customer: { name, email, phone },
+                couponCode: coupon.valid ? coupon.code : undefined,
+              }),
+            });
+            if (!data || !data.orderId) {
+              throw new Error("Could not start the checkout.");
+            }
+            openRazorpay(data, async (resp) => {
+              try {
+                const v = await api("/api/pay/verify", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    orderId: resp.razorpay_order_id,
+                    paymentId: resp.razorpay_payment_id,
+                    signature: resp.razorpay_signature,
+                  }),
+                });
+                showSuccess(
+                  "Payment successful",
+                  "Your download is ready. The invoice has also been saved to your account.",
+                  `<a class="btn btn-primary" href="${esc(v.downloadUrl)}">Download PDF</a>
+                   <a class="btn btn-ghost" href="/#/account">My account</a>
+                   <a class="btn btn-ghost" href="/#/materials">Keep browsing</a>`,
+                );
+              } catch (e) {
+                showError(
+                  "Payment received, but confirmation failed",
+                  (e && e.message) ||
+                    "Your payment may have gone through. Contact support with your email so we can verify and send the download.",
+                );
+              }
+            });
+          } catch (e) {
+            errorBanner((e && e.message) || "Could not start checkout.");
+            togglePayBtn(false);
+            paying = false;
+          }
+        }
+
+        function togglePayBtn(busy, label) {
+          const btn = $("#pay-btn");
+          if (!btn) return;
+          if (busy) {
+            btn.disabled = true;
+            btn.dataset.orig = btn.innerHTML;
+            btn.innerHTML = label || "Please wait…";
+          } else {
+            btn.disabled = false;
+            if (btn.dataset.orig) btn.innerHTML = btn.dataset.orig;
+          }
+        }
+
+        /* ============================================================
+           RAZORPAY
+        ============================================================ */
+        function openRazorpay(order, onSuccess) {
+          if (typeof window.Razorpay !== "function") {
+            errorBanner(
+              "Razorpay could not load. Check your connection and try again.",
+            );
+            togglePayBtn(false);
+            paying = false;
+            return;
+          }
+          const description =
+            mode === "pass" ? plan.name + " pass" : material.title;
+          const rzp = new window.Razorpay({
+            key: order.keyId,
+            order_id: order.orderId,
+            amount: order.amount,
+            currency: order.currency,
+            name: settings.siteName || "PrepShelf",
+            description: description,
+            prefill: {
+              name: (user && user.name) || "",
+              email: (user && user.email) || "",
+              contact: (() => {
+                const f = $("#f-phone");
+                return f ? f.value : "";
+              })(),
+            },
+            notes:
+              mode === "pass"
+                ? { planId: plan.id }
+                : { materialId: material.id },
+            theme: { color: "#1e45d6" },
+            handler: async function (resp) {
+              try {
+                await onSuccess(resp);
+              } catch (e) {
+                showError(
+                  "Payment received, but confirmation failed",
+                  (e && e.message) ||
+                    "Contact support with your email so we can verify.",
+                );
+              }
+            },
+            modal: {
+              ondismiss: function () {
+                togglePayBtn(false);
+                paying = false;
+                errorBanner("Payment cancelled.");
+              },
+            },
           });
-
-          if (Object.keys(errs).length) return null;
-          return { name, email, phone: digits };
+          rzp.on("payment.failed", function (resp) {
+            togglePayBtn(false);
+            paying = false;
+            const msg =
+              (resp &&
+                resp.error &&
+                (resp.error.description || resp.error.reason)) ||
+              "Payment failed. Please try another method.";
+            errorBanner(msg);
+          });
+          rzp.open();
         }
 
-        /* ---------- Auto-download ---------- */
-        function triggerDownload(url) {
-          setTimeout(() => {
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "";
-            a.style.display = "none";
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => a.remove(), 1000);
-          }, 700);
-        }
-
-        function renderSuccess(downloadUrl, paymentId) {
-          const isFree = state.isFree;
-          const loggedIn = !!customerToken();
-          $("#main").innerHTML = `
-      <div class="success-wrap">
-        <div class="success-icon">✓</div>
-        <h1>${isFree ? "Ready to download" : "Payment successful"}</h1>
-        <p>${isFree ? "Your download will start automatically." : "Thank you! Your download should start automatically."}</p>
-        <a class="dl-btn" href="${esc(downloadUrl)}" download>${isFree ? "Download your PDF" : "Download your PDF now"}</a>
-        ${
-          loggedIn
-            ? `<p style="margin-top:14px"><a class="btn btn-ghost" href="/#/account">View my purchases &amp; invoices</a></p>`
-            : `<p class="tiny-note" style="margin-top:14px">
-                 <a href="/#/login" style="color:var(--blue);font-weight:600">Log in</a>
-                 before buying to keep every invoice in one place.
-               </p>`
-        }
-        ${paymentId ? `<p class="tiny-note">Link valid for 60 minutes. Payment ID: <b>${esc(paymentId)}</b></p>` : `<p class="tiny-note">Link valid for 60 minutes.</p>`}
-        <p style="margin-top:20px"><a class="btn btn-ghost" href="/">← Back to home</a></p>
-      </div>`;
-          document.title =
-            (isFree ? "Download ready" : "Payment successful") +
-            " | " +
-            (state.settings.siteName || "PrepShelf");
-          window.scrollTo(0, 0);
-        }
-
-        init();
+        /* ============================================================
+           START
+        ============================================================ */
+        document.addEventListener("DOMContentLoaded", boot);
       })();
     </script>
   </body>

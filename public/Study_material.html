@@ -685,6 +685,21 @@
         margin-top: 3px;
         flex: none;
       }
+      .pass-hint {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--green-tint);
+        color: var(--green);
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
+      .pass-hint svg {
+        flex: none;
+        color: var(--green);
+      }
       .buy {
         display: flex;
         align-items: center;
@@ -712,6 +727,10 @@
       }
       .btn.pri:hover {
         background: var(--blue-dark);
+      }
+      .btn.pri:disabled {
+        background: #b8c3e6;
+        cursor: not-allowed;
       }
       .btn.acc {
         background: var(--amber);
@@ -983,6 +1002,7 @@
 
         const CUSTOMER_TOKEN_KEY = "ps_customer_token";
         let currentUser = null;
+        let myOrders = []; // cache of paid purchases (for the "already owned" case)
 
         function getToken() {
           try {
@@ -1004,6 +1024,10 @@
             '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
           receipt:
             '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6"/><path d="M9 12h6"/>',
+          cap: '<path d="m12 4 10 5-10 5L2 9l10-5Z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"/>',
+          download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',
+          lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+          arrow: '<path d="M5 12h14m0 0-6-6m6 6-6 6"/>',
         };
         const icon = (n, size = 18) =>
           `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ""}</svg>`;
@@ -1079,6 +1103,29 @@
           toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
         }
 
+        /* ============================================================
+           PASS HELPERS — read the pass state the server returns from /me
+        ============================================================ */
+        function passActive() {
+          if (!currentUser || !currentUser.pass || !currentUser.pass.active)
+            return false;
+          const exp = new Date(currentUser.pass.expiresAt).getTime();
+          return !isNaN(exp) && exp > Date.now();
+        }
+        function passCovers(m) {
+          if (!passActive()) return false;
+          const scope = currentUser.pass.examIds || [];
+          return scope.length === 0 || scope.indexOf(m.exam) !== -1;
+        }
+        function ownsMaterial(m) {
+          if (!(m.price > 0)) return false;
+          return myOrders.some(
+            (o) =>
+              o.materialId === m.id &&
+              (o.status === "paid" || o.status === "free"),
+          );
+        }
+
         async function loadUser() {
           if (!hasCustomerToken()) return null;
           try {
@@ -1098,6 +1145,28 @@
           }
         }
 
+        async function loadMyOrders() {
+          if (!currentUser) {
+            myOrders = [];
+            return;
+          }
+          try {
+            const r = await fetch("/api/customer/orders", {
+              headers: { authorization: "Bearer " + getToken() },
+            });
+            if (!r.ok) {
+              myOrders = [];
+              return;
+            }
+            const data = await r.json();
+            myOrders = (Array.isArray(data) ? data : []).filter(
+              (o) => o.status === "paid" || o.status === "free",
+            );
+          } catch (e) {
+            myOrders = [];
+          }
+        }
+
         function renderHeader() {
           const mb = document.querySelector(".menu-btn");
           if (mb) mb.innerHTML = icon("menu", 22);
@@ -1110,6 +1179,7 @@
             const displayName =
               currentUser.name || currentUser.email || "Account";
             const initial = displayName.charAt(0).toUpperCase();
+            const hasPass = passActive();
             authSlot.innerHTML =
               '<div class="profile-menu">' +
               '<button type="button" class="profile-trigger" data-action="toggleProfile" aria-expanded="false" aria-haspopup="true">' +
@@ -1131,6 +1201,11 @@
               '<div class="profile-dropdown-email">' +
               esc(currentUser.email || "") +
               "</div>" +
+              (hasPass
+                ? '<div style="margin-top:6px"><span class="badge g">' +
+                  esc(currentUser.pass.planName || "Pass") +
+                  " active</span></div>"
+                : "") +
               "</div>" +
               '<a href="/#/account" role="menuitem">' +
               icon("user", 16) +
@@ -1138,6 +1213,11 @@
               '<a href="/#/account" role="menuitem">' +
               icon("receipt", 16) +
               "<span>Purchases &amp; invoices</span></a>" +
+              '<a href="/#/passes" role="menuitem">' +
+              icon("cap", 16) +
+              "<span>" +
+              (hasPass ? "Manage pass" : "See passes") +
+              "</span></a>" +
               '<button type="button" class="signout" data-action="signOut" role="menuitem">' +
               icon("logout", 16) +
               "<span>Sign out</span></button>" +
@@ -1171,8 +1251,10 @@
             localStorage.removeItem(CUSTOMER_TOKEN_KEY);
           } catch (e) {}
           currentUser = null;
+          myOrders = [];
           toast("Signed out");
           renderHeader();
+          render();
         }
 
         async function loadData() {
@@ -1237,6 +1319,7 @@
 
         function card(m) {
           const t = byTrack[m.exam];
+          const unlocked = m.price > 0 && passCovers(m);
           const cover = m.thumbnailUrl
             ? '<span class="cover" style="' +
               tint(t ? t.hue : 220) +
@@ -1265,6 +1348,7 @@
             (m.pages
               ? '<span class="badge">' + m.pages + " pages</span>"
               : "") +
+            (unlocked ? '<span class="badge g">Unlocked</span>' : "") +
             "</span>" +
             '<span class="title">' +
             esc(m.title) +
@@ -1357,46 +1441,91 @@
           } catch (e) {}
         }
 
+        /* ============================================================
+           ACTION BUTTON — pass-aware + login-gated
+        ============================================================ */
+        function materialActionButton(m) {
+          // Paid + active pass covers it → download
+          if (m.price > 0 && passCovers(m)) {
+            return (
+              '<button class="btn pri" data-action="download" data-id="' +
+              esc(m.id) +
+              '">Download with your pass</button>'
+            );
+          }
+          // Paid + already purchased → download
+          if (m.price > 0 && ownsMaterial(m)) {
+            return (
+              '<button class="btn pri" data-action="download" data-id="' +
+              esc(m.id) +
+              '">Download</button>'
+            );
+          }
+          // Paid + not covered / not owned
+          if (m.price > 0) {
+            if (!currentUser) {
+              const next = "/pay.html?id=" + encodeURIComponent(m.id);
+              return (
+                '<a class="btn acc" href="/#/login?next=' +
+                encodeURIComponent(next) +
+                '">' +
+                icon("lock", 16) +
+                " Log in to buy " +
+                inr(m.price) +
+                "</a>"
+              );
+            }
+            const ext = safeUrl(m.buyUrl);
+            const href = ext || "/pay.html?id=" + encodeURIComponent(m.id);
+            return (
+              '<a class="btn acc" href="' +
+              esc(href) +
+              '"' +
+              (ext ? ' target="_blank" rel="noopener"' : "") +
+              ">" +
+              icon("arrow", 16) +
+              " Buy for " +
+              inr(m.price) +
+              "</a>"
+            );
+          }
+          // Free + not logged in
+          if (!currentUser) {
+            const next = location.pathname + location.hash;
+            return (
+              '<a class="btn pri" href="/#/login?next=' +
+              encodeURIComponent(next) +
+              '">' +
+              icon("lock", 16) +
+              " Log in to download free</a>"
+            );
+          }
+          // Free + logged in
+          return (
+            '<button class="btn pri" data-action="download" data-id="' +
+            esc(m.id) +
+            '">' +
+            icon("download", 16) +
+            " Download free PDF</button>"
+          );
+        }
+
         function open(id) {
           const m = materials.filter((x) => x.id === id)[0];
           if (!m) return;
           const t = byTrack[m.exam];
-          const wa = settings.whatsapp
-            ? "https://wa.me/" +
-              settings.whatsapp +
-              "?text=" +
-              encodeURIComponent("Hi, I want: " + m.title)
-            : "";
-
-          let href, label;
-          if (m.price > 0) {
-            label = "Buy for " + inr(m.price);
-            const ext = safeUrl(m.buyUrl);
-            href = ext || "/pay.html?id=" + encodeURIComponent(m.id);
-          } else {
-            label = "Download free PDF";
-            href = "/pay.html?id=" + encodeURIComponent(m.id);
-          }
-          const isExternal = /^https?:/i.test(href || "");
-          const btn = href
-            ? '<a class="btn ' +
-              (m.price > 0 ? "acc" : "pri") +
-              '" href="' +
-              esc(href) +
-              '"' +
-              (isExternal ? ' target="_blank" rel="noopener"' : "") +
-              ">" +
-              label +
-              "</a>"
-            : '<button class="btn ' +
-              (m.price > 0 ? "acc" : "pri") +
-              '" data-nolink>' +
-              label +
-              "</button>";
-
           const includes = String(m.includes || "")
             .split(/\r?\n/)
             .filter(Boolean);
+          const unlocked = m.price > 0 && passCovers(m);
+          const passHint = unlocked
+            ? '<div class="pass-hint">' +
+              CHECK +
+              " Unlocked by your " +
+              esc(currentUser.pass.planName || "pass") +
+              "</div>"
+            : "";
+
           $("#dlg").innerHTML =
             '<div class="dlg" style="position:relative">' +
             '<div class="cover" style="' +
@@ -1414,6 +1543,7 @@
             (m.pages
               ? '<span class="badge">' + m.pages + " pages</span>"
               : "") +
+            (unlocked ? '<span class="badge g">Unlocked</span>' : "") +
             "</div>" +
             "<h2>" +
             esc(m.title) +
@@ -1429,15 +1559,79 @@
                   .join("") +
                 "</ul></div>"
               : "") +
+            passHint +
             '<div class="buy"><div class="foot">' +
             priceHtml(m) +
             "</div>" +
-            btn +
+            materialActionButton(m) +
             "</div></div>" +
             '<button class="x" data-close><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
           const dlg = $("#dlg");
           if (!dlg.open) dlg.showModal();
           f.id = id;
+        }
+
+        async function downloadMaterial(id, btnEl) {
+          if (!currentUser) {
+            const next = location.pathname + location.hash;
+            location.href = "/#/login?next=" + encodeURIComponent(next);
+            return;
+          }
+          const origHtml = btnEl ? btnEl.innerHTML : "";
+          if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = "Preparing…";
+          }
+          try {
+            const res = await fetch(
+              "/api/customer/materials/" + encodeURIComponent(id) + "/download",
+              {
+                headers: { authorization: "Bearer " + getToken() },
+              },
+            );
+            if (res.status === 401) {
+              try {
+                localStorage.removeItem(CUSTOMER_TOKEN_KEY);
+              } catch (e) {}
+              currentUser = null;
+              myOrders = [];
+              renderHeader();
+              toast("Please log in again");
+              const next = location.pathname + location.hash;
+              location.href = "/#/login?next=" + encodeURIComponent(next);
+              return;
+            }
+            if (!res.ok) {
+              const d = await res.json().catch(() => ({}));
+              toast(d.error || "Download failed");
+              return;
+            }
+            const blob = await res.blob();
+            const cd = res.headers.get("content-disposition") || "";
+            const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+            const filename = match
+              ? decodeURIComponent(match[1])
+              : (id || "material") + ".pdf";
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            toast("Download started");
+            // Close the dialog on success
+            const dlg = document.getElementById("dlg");
+            if (dlg && dlg.open) dlg.close();
+          } catch (e) {
+            toast(e.message || "Download failed");
+          } finally {
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.innerHTML = origHtml;
+            }
+          }
         }
 
         document.addEventListener("click", (e) => {
@@ -1462,6 +1656,10 @@
             }
             if (a === "signOut") {
               signOut();
+              return;
+            }
+            if (a === "download") {
+              downloadMaterial(actEl.dataset.id, actEl);
               return;
             }
           }
@@ -1516,17 +1714,26 @@
         window.addEventListener("storage", async (e) => {
           if (!e || e.key === CUSTOMER_TOKEN_KEY) {
             currentUser = await loadUser();
+            await loadMyOrders();
             renderHeader();
+            render();
+            const dlg = document.getElementById("dlg");
+            if (dlg && dlg.open && f.id) open(f.id);
           }
         });
         window.addEventListener("focus", async () => {
           currentUser = await loadUser();
+          await loadMyOrders();
           renderHeader();
+          render();
+          const dlg = document.getElementById("dlg");
+          if (dlg && dlg.open && f.id) open(f.id);
         });
 
         (async function init() {
           await loadData();
           currentUser = await loadUser();
+          await loadMyOrders();
           renderHeader();
           const opts = (label, list) =>
             '<option value="">' +

@@ -14,6 +14,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
 
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
 /* ============================================================
    FIREBASE INIT
 ============================================================ */
@@ -77,9 +80,361 @@ try {
 }
 
 /* ============================================================
+   PASS / SUBSCRIPTION HELPERS
+============================================================ */
+function defaultPassesConfig() {
+  return {
+    enabled: true,
+    title: "All-Exam Pass",
+    subtitle: "One payment. Every exam, every new drop.",
+    plans: [
+      {
+        id: "monthly",
+        name: "Monthly",
+        price: 199,
+        mrp: 399,
+        interval: "month",
+        durationDays: 30,
+        enabled: true,
+        highlight: false,
+        order: 1,
+        badge: "",
+        ctaLabel: "Start monthly",
+        examIds: [],
+        benefits: [
+          "Every paid pack, every exam",
+          "All new material while active",
+          "Cancel anytime — no auto-renew",
+        ],
+        externalUrl: "",
+      },
+      {
+        id: "yearly",
+        name: "Yearly",
+        price: 1499,
+        mrp: 2499,
+        interval: "year",
+        durationDays: 365,
+        enabled: true,
+        highlight: true,
+        order: 2,
+        badge: "Best value",
+        ctaLabel: "Start yearly",
+        examIds: [],
+        benefits: [
+          "Everything in Monthly",
+          "2 months free vs monthly",
+          "Priority on new drops",
+        ],
+        externalUrl: "",
+      },
+    ],
+  };
+}
+
+/**
+ * Resolve the effective pass config. Prefers `settings.passes`; falls back
+ * to a single plan derived from the legacy `settings.bundle`.
+ */
+async function getPassConfig() {
+  const s = (await getSettings()) || {};
+
+  if (s.passes && Array.isArray(s.passes.plans) && s.passes.plans.length > 0) {
+    return {
+      enabled: s.passes.enabled !== false,
+      title: s.passes.title || "All-Exam Pass",
+      subtitle: s.passes.subtitle || "",
+      plans: s.passes.plans,
+    };
+  }
+
+  const b = s.bundle || {};
+  if (b && b.enabled !== false && Number(b.price) > 0) {
+    return {
+      enabled: true,
+      title: b.title || "All-Exam Pass",
+      subtitle: b.subtitle || "",
+      plans: [
+        {
+          id: "annual",
+          name: "Annual",
+          price: Number(b.price) || 999,
+          mrp: Number(b.mrp) || 0,
+          interval: "year",
+          durationDays: 365,
+          enabled: true,
+          highlight: true,
+          order: 1,
+          badge: "",
+          ctaLabel: b.buttonLabel || "Get the pass",
+          examIds: [],
+          benefits: String(b.points || "")
+            .split("\n")
+            .map((x) => x.trim())
+            .filter(Boolean),
+          externalUrl: b.url || "",
+        },
+      ],
+    };
+  }
+
+  return { enabled: false, title: "", subtitle: "", plans: [] };
+}
+
+async function getEnabledPlan(planId) {
+  const cfg = await getPassConfig();
+  if (!cfg.enabled) return null;
+  return (
+    cfg.plans.find(
+      (p) => p && p.id === planId && p.enabled !== false && Number(p.price) > 0,
+    ) || null
+  );
+}
+
+/**
+ * Read the current pass state from an already-loaded customer document.
+ * Pass lives on the customer doc:
+ *   customers/{id}.pass = { planId, status, startedAt, expiresAt, lastOrderId }
+ */
+async function getCustomerPassFromDoc(c) {
+  if (!c || !c.pass) return { active: false };
+  const p = c.pass;
+  if (p.status !== "active") return { active: false };
+  const expiresAt = new Date(p.expiresAt).getTime();
+  if (!(expiresAt > Date.now())) return { active: false };
+  const cfg = await getPassConfig();
+  const plan = (cfg.plans || []).find((x) => x && x.id === p.planId);
+  return {
+    active: true,
+    planId: p.planId,
+    planName: plan ? plan.name : p.planId,
+    startedAt: p.startedAt || null,
+    expiresAt: p.expiresAt,
+    examIds: (plan && plan.examIds) || [],
+  };
+}
+
+async function getCustomerPass(customerId) {
+  const doc = await customersCol.doc(customerId).get();
+  if (!doc.exists) return { active: false };
+  return getCustomerPassFromDoc({ id: doc.id, ...doc.data() });
+}
+
+/**
+ * The download gate — called for BOTH free and paid material.
+ *   - not logged in       → 401
+ *   - draft / unpublished → 404
+ *   - free material       → 200 (login is enough)
+ *   - active pass covers  → 200
+ *   - prior paid purchase → 200
+ *   - otherwise           → 402
+ */
+async function canDownload(customer, material) {
+  if (!customer) return { ok: false, code: 401, error: "Log in to download" };
+  if (!material) return { ok: false, code: 404, error: "Not found" };
+  if (material.status === "draft")
+    return { ok: false, code: 404, error: "Not found" };
+
+  const now = Date.now();
+  if (material.publishAt && new Date(material.publishAt).getTime() > now)
+    return { ok: false, code: 404, error: "Not found" };
+  if (material.expiresAt && new Date(material.expiresAt).getTime() < now)
+    return { ok: false, code: 404, error: "Not found" };
+
+  // Free — login is the only requirement
+  if (!(material.price > 0)) return { ok: true, via: "free" };
+
+  // Pass?
+  const pass = await getCustomerPassFromDoc(customer);
+  if (pass.active) {
+    const scope = pass.examIds || [];
+    if (scope.length === 0 || scope.indexOf(material.exam) !== -1)
+      return { ok: true, via: "pass", pass };
+  }
+
+  // Individual purchase?
+  const byId = await ordersCol.where("customerId", "==", customer.id).get();
+  const paidById = byId.docs.some((d) => {
+    const o = d.data();
+    return o.materialId === material.id && o.status === "paid";
+  });
+  if (paidById) return { ok: true, via: "purchase" };
+
+  // Legacy purchase by email?
+  const email = String(customer.email || "").toLowerCase();
+  if (email) {
+    const byEmail = await ordersCol.where("customer.email", "==", email).get();
+    const paidByEmail = byEmail.docs.some((d) => {
+      const o = d.data();
+      return o.materialId === material.id && o.status === "paid";
+    });
+    if (paidByEmail) return { ok: true, via: "purchase" };
+  }
+
+  return {
+    ok: false,
+    code: 402,
+    error: "Buy this pack or get a pass to download",
+  };
+}
+
+/**
+ * Idempotent fulfilment for a pass order.
+ * Runs inside a Firestore transaction so webhook + client confirm can't
+ * double-extend a subscription.
+ */
+async function fulfilPass(orderId, paymentId) {
+  const orderRef = ordersCol.doc(orderId);
+  return db.runTransaction(async (tx) => {
+    const orderDoc = await tx.get(orderRef);
+    if (!orderDoc.exists) return { ok: false, error: "Order not found" };
+    const order = orderDoc.data();
+    if (order.kind !== "pass") return { ok: false, error: "Not a pass order" };
+    if (order.status === "paid") {
+      return { ok: true, already: true, order };
+    }
+    if (!order.customerId)
+      return { ok: false, error: "Order has no customerId" };
+
+    const customerRef = customersCol.doc(order.customerId);
+    const customerDoc = await tx.get(customerRef);
+    if (!customerDoc.exists) return { ok: false, error: "Customer not found" };
+
+    const c = customerDoc.data();
+    const now = new Date();
+    const current = c.pass;
+    const isActive =
+      current &&
+      current.status === "active" &&
+      new Date(current.expiresAt) > now;
+    const base = isActive ? new Date(current.expiresAt) : now;
+    const days = Number(order.durationDays) || 30;
+    const newExpiry = new Date(base.getTime() + days * 864e5);
+
+    tx.update(orderRef, {
+      status: "paid",
+      paymentId,
+      paidAt: now.toISOString(),
+    });
+    tx.set(
+      customerRef,
+      {
+        pass: {
+          planId: order.planId,
+          status: "active",
+          startedAt: isActive ? current.startedAt : now.toISOString(),
+          expiresAt: newExpiry.toISOString(),
+          lastOrderId: orderId,
+        },
+      },
+      { merge: true },
+    );
+
+    return { ok: true, order, newExpiry };
+  });
+}
+
+function validatePassesConfig(p) {
+  if (!p || typeof p !== "object")
+    return { ok: false, error: "passes must be an object" };
+  const plans = Array.isArray(p.plans) ? p.plans : [];
+  const seen = new Set();
+  for (const plan of plans) {
+    const id = String((plan && plan.id) || "").trim();
+    if (!/^[a-z0-9-]{2,32}$/.test(id))
+      return { ok: false, error: `Invalid plan id: "${id}"` };
+    if (seen.has(id)) return { ok: false, error: `Duplicate plan id: "${id}"` };
+    seen.add(id);
+    if (!(Number(plan.price) >= 0))
+      return { ok: false, error: `Plan ${id}: price must be a number` };
+    const d = Number(plan.durationDays);
+    if (!(d >= 1 && d <= 36500))
+      return {
+        ok: false,
+        error: `Plan ${id}: durationDays must be 1–36500`,
+      };
+  }
+  if (p.enabled !== false && plans.length === 0)
+    return {
+      ok: false,
+      error: "At least one plan is required when passes are enabled",
+    };
+  return { ok: true };
+}
+
+/* ============================================================
+   RAZORPAY WEBHOOK HANDLER
+============================================================ */
+async function handleRazorpayWebhook(req, res) {
+  try {
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!secret) {
+      console.warn("Razorpay webhook secret not configured");
+      return res.status(503).json({ error: "Webhook not configured" });
+    }
+    const signature = req.headers["x-razorpay-signature"];
+    if (!signature) return res.status(400).json({ error: "Missing signature" });
+
+    const body = req.body;
+    if (!body || !Buffer.isBuffer(body))
+      return res.status(400).json({ error: "Invalid body" });
+
+    const expected = crypto
+      .createHmac("sha256", secret)
+      .update(body)
+      .digest("hex");
+    const a = Buffer.from(expected, "hex");
+    const b = Buffer.from(String(signature), "hex");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
+      return res.status(400).json({ error: "Invalid signature" });
+
+    let event;
+    try {
+      event = JSON.parse(body.toString("utf8"));
+    } catch (e) {
+      return res.status(400).json({ error: "Invalid JSON" });
+    }
+
+    if (event.event === "payment.captured") {
+      const payment =
+        event.payload && event.payload.payment && event.payload.payment.entity;
+      if (payment && payment.order_id) {
+        const orderDoc = await ordersCol.doc(payment.order_id).get();
+        if (orderDoc.exists) {
+          const order = orderDoc.data();
+          if (order.kind === "pass") {
+            await fulfilPass(payment.order_id, payment.id);
+          } else if (order.status !== "paid") {
+            await ordersCol.doc(payment.order_id).update({
+              status: "paid",
+              paymentId: payment.id,
+              paidAt: new Date().toISOString(),
+            });
+          }
+        }
+      }
+    }
+
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("webhook error:", e);
+    res.status(500).json({ error: "Webhook failed" });
+  }
+}
+
+/* ============================================================
    MIDDLEWARE
+   The webhook route MUST be registered before express.json()
+   so it receives the raw body for signature verification.
 ============================================================ */
 app.use(cors());
+
+app.post(
+  "/api/webhooks/razorpay",
+  express.raw({ type: "*/*" }),
+  handleRazorpayWebhook,
+);
+
 app.use(express.json({ limit: "10mb" }));
 
 const rateBuckets = new Map();
@@ -125,9 +480,13 @@ const escHtml = (s) =>
   String(s == null ? "" : s).replace(
     /[&<>"']/g,
     (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[c],
   );
 const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
@@ -140,6 +499,18 @@ async function saveSettings(patch) {
   const merged = { ...current, ...patch };
   await settingsCol.doc("site").set(merged);
   return merged;
+}
+
+/**
+ * Trim public material payloads so file URLs never leak.
+ * Admin endpoints still return the full doc.
+ */
+function publicMaterial(doc) {
+  const m = { id: doc.id, ...doc.data() };
+  delete m.privateFileUrl;
+  delete m.fileUrl;
+  delete m.buyUrl;
+  return m;
 }
 
 /* ============================================================
@@ -515,6 +886,7 @@ async function ensureSeed() {
     height: "",
     alt: "",
   });
+
   const settings = {
     siteName: "PrepShelf",
     tagline: "Study material for government exams and career prep.",
@@ -524,6 +896,9 @@ async function ensureSeed() {
     adminPassword: hashPassword(ADMIN_PASSWORD),
     adminUsers: [],
     parent: { name: "TEMPRIFY", url: "" },
+    // New flexible pass config (preferred by the frontend)
+    passes: defaultPassesConfig(),
+    // Legacy single-plan config kept for backwards compatibility
     bundle: {
       enabled: true,
       title: "All-Exam Pass",
@@ -569,11 +944,21 @@ async function ensureSeed() {
           q: "Which exams do you cover?",
           a: "Government exams such as SSC, Banking, Railway and UPSC, plus career tracks like Data Analyst.",
         },
+        {
+          q: "Do I need an account?",
+          a: "Yes — create a free account to download any pack, including the free ones. It keeps your library in one place.",
+        },
+        {
+          q: "What is the All-Exam Pass?",
+          a: "A monthly or yearly pass that unlocks every paid pack on the site while it is active, including new drops.",
+        },
       ],
       show: {
         tracks: true,
         featured: true,
+        passes: true,
         bundle: true,
+        vision: true,
         lead: true,
         faq: true,
       },
@@ -648,9 +1033,6 @@ function customerAuth(req, res, next) {
  * Accepts the customer token from EITHER:
  *  - Authorization: Bearer <token>   (fetch / XHR)
  *  - ?token=<token>                  (plain <a href> / new-tab links)
- *
- * Required for the invoice + download endpoints because browsers cannot
- * attach custom headers when navigating to a URL.
  */
 function customerAuthFlexible(req, res, next) {
   const h = req.headers.authorization || "";
@@ -689,13 +1071,18 @@ setInterval(
   1000 * 60 * 60,
 );
 
-function publicCustomer(c) {
+/**
+ * Serialise a customer for the client. `pass` is included so the frontend
+ * can show pass state, coverage and expiry without extra round-trips.
+ */
+function publicCustomer(c, pass) {
   if (!c) return null;
   return {
     id: c.id,
     name: c.name || "",
     email: c.email || "",
     createdAt: c.createdAt || "",
+    pass: pass || { active: false },
   };
 }
 async function findCustomerByEmail(email) {
@@ -899,12 +1286,13 @@ app.post(
         password: hashPassword(password),
         googleId: "",
         picture: "",
+        pass: null,
         createdAt: new Date().toISOString(),
         lastLoginAt: new Date().toISOString(),
       };
       await customersCol.doc(id).set(record);
       const token = issueCustomerToken(id);
-      res.json({ token, user: publicCustomer(record) });
+      res.json({ token, user: publicCustomer(record, { active: false }) });
     } catch (e) {
       console.error("customer signup error:", e);
       res.status(500).json({ error: "Sign up failed" });
@@ -933,7 +1321,8 @@ app.post(
         .doc(user.id)
         .set({ lastLoginAt: new Date().toISOString() }, { merge: true });
       const token = issueCustomerToken(user.id);
-      res.json({ token, user: publicCustomer(user) });
+      const pass = await getCustomerPassFromDoc(user);
+      res.json({ token, user: publicCustomer(user, pass) });
     } catch (e) {
       console.error("customer login error:", e);
       res.status(500).json({ error: "Login failed" });
@@ -985,25 +1374,25 @@ app.post(
           password: "",
           googleId,
           picture: payload.picture || "",
+          pass: null,
           createdAt: new Date().toISOString(),
           lastLoginAt: new Date().toISOString(),
         };
         await customersCol.doc(id).set(record);
         user = record;
       } else {
-        await customersCol
-          .doc(user.id)
-          .set(
-            {
-              googleId: googleId || user.googleId || "",
-              lastLoginAt: new Date().toISOString(),
-            },
-            { merge: true },
-          );
+        await customersCol.doc(user.id).set(
+          {
+            googleId: googleId || user.googleId || "",
+            lastLoginAt: new Date().toISOString(),
+          },
+          { merge: true },
+        );
         user = { ...user, googleId: googleId || user.googleId };
       }
       const token = issueCustomerToken(user.id);
-      res.json({ token, user: publicCustomer(user) });
+      const pass = await getCustomerPassFromDoc(user);
+      res.json({ token, user: publicCustomer(user, pass) });
     } catch (e) {
       console.error("customer google error:", e);
       res.status(500).json({ error: "Google sign-in failed" });
@@ -1012,11 +1401,13 @@ app.post(
 );
 
 app.get("/api/customer/me", customerAuth, async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     const doc = await customersCol.doc(req.customer.userId).get();
     if (!doc.exists) return res.status(401).json({ error: "unauthorized" });
     const c = { id: doc.id, ...doc.data() };
-    res.json({ user: publicCustomer(c) });
+    const pass = await getCustomerPassFromDoc(c);
+    res.json({ user: publicCustomer(c, pass) });
   } catch (e) {
     console.error("customer me error:", e);
     res.status(500).json({ error: "DB error" });
@@ -1028,7 +1419,9 @@ app.post("/api/customer/logout", customerAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---- Customer PURCHASES ---- */
+/* ============================================================
+   CUSTOMER PURCHASES
+============================================================ */
 async function loadCustomerOrders(userId) {
   const doc = await customersCol.doc(userId).get();
   const email = doc.exists ? String(doc.data().email || "").toLowerCase() : "";
@@ -1048,20 +1441,23 @@ async function loadCustomerOrders(userId) {
 }
 
 app.get("/api/customer/orders", customerAuth, async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     const rows = await loadCustomerOrders(req.customer.userId);
     res.json(
-      rows.map((o) => ({
-        id: o.id,
-        orderId: o.orderId || o.id,
-        materialId: o.materialId,
-        materialTitle: o.materialTitle,
-        status: o.status,
-        finalAmount: o.finalAmount || 0,
-        createdAt: o.createdAt,
-        paidAt: o.paidAt || null,
-        hasDownload: o.status === "paid" || o.status === "free",
-      })),
+      rows
+        .filter((o) => o.kind !== "pass")
+        .map((o) => ({
+          id: o.id,
+          orderId: o.orderId || o.id,
+          materialId: o.materialId,
+          materialTitle: o.materialTitle,
+          status: o.status,
+          finalAmount: o.finalAmount || 0,
+          createdAt: o.createdAt,
+          paidAt: o.paidAt || null,
+          hasDownload: o.status === "paid" || o.status === "free",
+        })),
     );
   } catch (e) {
     console.error("customer orders error:", e);
@@ -1101,6 +1497,10 @@ app.get(
   },
 );
 
+/**
+ * Legacy per-order download endpoint. Only useful for pre-pass orders.
+ * New downloads should go through /api/customer/materials/:id/download.
+ */
 app.get(
   "/api/customer/orders/:id/download",
   customerAuthFlexible,
@@ -1120,6 +1520,7 @@ app.get(
         token,
         orderId: req.params.id,
         materialId: order.materialId,
+        customerId: req.customer.userId,
         free: order.status === "free",
         createdAt: Date.now(),
         expiresAt,
@@ -1133,7 +1534,9 @@ app.get(
   },
 );
 
-/* ---- INVOICE BUILDER ---- */
+/* ============================================================
+   INVOICE BUILDER
+============================================================ */
 function buildInvoiceHtml(order, settings) {
   const c = order.customer || {};
   const total = Number(order.finalAmount) || 0;
@@ -1158,6 +1561,10 @@ function buildInvoiceHtml(order, settings) {
       : order.status === "failed"
         ? "Failed"
         : "Pending";
+  const title =
+    order.kind === "pass"
+      ? `${order.planName || "All-Exam"} pass${order.durationDays ? ` (${order.durationDays} days)` : ""}`
+      : order.materialTitle || order.materialId || "Study material";
   return `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${escHtml(order.orderId || order.id)}</title>
 <style>body{font:14px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:32px;color:#16233b;background:#fff;margin:0}
 .inv{max-width:720px;margin:0 auto;border:1px solid #e4e8ee;border-radius:12px;padding:26px}
@@ -1189,7 +1596,7 @@ th:last-child,td:last-child{text-align:right}
     ${order.couponCode ? `<div>Coupon: <b>${escHtml(order.couponCode)}</b></div>` : ""}</div>
 </div>
 <table><thead><tr><th>Description</th><th>Qty</th><th>Amount</th></tr></thead>
-<tbody><tr><td>${escHtml(order.materialTitle || order.materialId || "Study material")}</td><td>1</td><td>${isFree ? "Free" : fmtINR(orig || total)}</td></tr></tbody></table>
+<tbody><tr><td>${escHtml(title)}</td><td>1</td><td>${isFree ? "Free" : fmtINR(orig || total)}</td></tr></tbody></table>
 <div class="sum">
   <div><span>Subtotal</span><span>${isFree ? "Free" : fmtINR(orig || total)}</span></div>
   ${disc > 0 ? `<div><span>Discount</span><span>− ${fmtINR(disc)}</span></div>` : ""}
@@ -1281,14 +1688,7 @@ app.get("/api/materials", async (req, res) => {
   res.set("X-Robots-Tag", "noindex");
   try {
     const snap = await materialsCol.orderBy("createdAt", "desc").get();
-    res.json(
-      snap.docs.map((doc) => {
-        const m = { id: doc.id, ...doc.data() };
-        delete m.privateFileUrl;
-        delete m.buyUrl;
-        return m;
-      }),
-    );
+    res.json(snap.docs.map(publicMaterial));
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "DB error" });
@@ -1300,10 +1700,7 @@ app.get("/api/material/:id", async (req, res) => {
   try {
     const doc = await materialsCol.doc(req.params.id).get();
     if (!doc.exists) return res.status(404).json({ error: "Not found" });
-    const m = { id: doc.id, ...doc.data() };
-    delete m.privateFileUrl;
-    delete m.buyUrl;
-    res.json(m);
+    res.json(publicMaterial(doc));
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "DB error" });
@@ -1425,53 +1822,197 @@ function applyCoupon(coupon, price) {
 }
 
 /* ============================================================
-   FREE REGISTER
+   PASS CHECKOUT + CONFIRM
 ============================================================ */
 app.post(
-  "/api/free/register",
-  optionalCustomer,
-  rateLimit(60000, 20, (r) => r.ip),
+  "/api/customer/passes/:planId/checkout",
+  customerAuth,
+  rateLimit(3600000, 10, (r) => "pass-ck-" + r.customer.userId),
   async (req, res) => {
+    if (!razorpay)
+      return res.status(503).json({ error: "Payments not configured" });
     try {
-      const { materialId, customer } = req.body || {};
-      const matDoc = await materialsCol.doc(materialId).get();
-      if (!matDoc.exists)
-        return res.status(404).json({ error: "Material not found" });
-      const mat = matDoc.data();
-      if (mat.price > 0)
-        return res.status(400).json({ error: "This material is not free" });
-      if (mat.status === "draft")
+      const plan = await getEnabledPlan(req.params.planId);
+      if (!plan) return res.status(404).json({ error: "Plan not available" });
+      const amount = Math.round(Number(plan.price) * 100);
+      if (!(amount > 0))
+        return res.status(400).json({ error: "Invalid plan price" });
+
+      const rzpOrder = await razorpay.orders.create({
+        amount,
+        currency: "INR",
+        receipt: "pass_" + req.customer.userId + "_" + Date.now(),
+        notes: {
+          kind: "pass",
+          userId: req.customer.userId,
+          planId: plan.id,
+        },
+      });
+
+      await ordersCol.doc(rzpOrder.id).set({
+        orderId: rzpOrder.id,
+        kind: "pass",
+        planId: plan.id,
+        planName: plan.name,
+        durationDays: Number(plan.durationDays) || 30,
+        originalPrice: Number(plan.price),
+        finalAmount: Number(plan.price),
+        amount: Number(plan.price),
+        currency: "INR",
+        couponCode: "",
+        customerId: req.customer.userId,
+        status: "created",
+        providerOrderId: rzpOrder.id,
+        createdAt: new Date().toISOString(),
+      });
+
+      res.json({
+        orderId: rzpOrder.id,
+        amount,
+        currency: "INR",
+        keyId: process.env.RAZORPAY_KEY_ID,
+        plan: {
+          id: plan.id,
+          name: plan.name,
+          durationDays: plan.durationDays,
+        },
+      });
+    } catch (e) {
+      console.error("pass checkout error:", e);
+      res.status(500).json({ error: "Could not start checkout" });
+    }
+  },
+);
+
+app.post(
+  "/api/customer/passes/confirm",
+  customerAuth,
+  rateLimit(60000, 20, (r) => "pass-cf-" + r.customer.userId),
+  async (req, res) => {
+    if (!razorpay)
+      return res.status(503).json({ error: "Payments not configured" });
+    try {
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
+        req.body || {};
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature)
+        return res.status(400).json({ error: "Missing payment details" });
+
+      const expected = crypto
+        .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+        .update(razorpay_order_id + "|" + razorpay_payment_id)
+        .digest("hex");
+      const a = Buffer.from(expected, "hex");
+      const b = Buffer.from(String(razorpay_signature), "hex");
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
+        return res.status(400).json({ error: "Invalid signature" });
+
+      const orderDoc = await ordersCol.doc(razorpay_order_id).get();
+      if (!orderDoc.exists)
+        return res.status(404).json({ error: "Order not found" });
+      const order = orderDoc.data();
+      if (order.customerId !== req.customer.userId)
+        return res.status(403).json({ error: "Not your order" });
+      if (order.kind !== "pass")
+        return res.status(400).json({ error: "Not a pass order" });
+
+      const payment = await razorpay.payments.fetch(razorpay_payment_id);
+      if (!payment || !["captured", "authorized"].includes(payment.status))
+        return res.status(400).json({ error: "Payment not captured" });
+      if (Number(payment.amount) !== Math.round(Number(order.amount) * 100))
+        return res.status(400).json({ error: "Amount mismatch" });
+
+      const result = await fulfilPass(razorpay_order_id, razorpay_payment_id);
+      if (!result.ok)
         return res
-          .status(400)
-          .json({ error: "This material is not available" });
-      const clean = validateCustomer(customer);
-      if (!clean.ok) return res.status(400).json({ error: clean.error });
+          .status(500)
+          .json({ error: result.error || "Fulfilment failed" });
+
+      const pass = await getCustomerPass(req.customer.userId);
+      res.json({ ok: true, pass });
+    } catch (e) {
+      console.error("pass confirm error:", e);
+      res.status(500).json({ error: "Verification failed" });
+    }
+  },
+);
+
+/* ============================================================
+   DOWNLOAD GATE (single entry for free + pass + purchase)
+============================================================ */
+app.get(
+  "/api/customer/materials/:id/download",
+  customerAuth,
+  rateLimit(3600000, 60, (r) => "dl-" + r.customer.userId),
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const matDoc = await materialsCol.doc(req.params.id).get();
+      if (!matDoc.exists) return res.status(404).json({ error: "Not found" });
+      const material = { id: matDoc.id, ...matDoc.data() };
+      const custDoc = await customersCol.doc(req.customer.userId).get();
+      if (!custDoc.exists)
+        return res.status(401).json({ error: "unauthorized" });
+      const customer = { id: custDoc.id, ...custDoc.data() };
+      const check = await canDownload(customer, material);
+      if (!check.ok) return res.status(check.code).json({ error: check.error });
+
+      // Issue a short-lived token and redirect to the download handler
       const token = crypto.randomBytes(24).toString("hex");
-      const expiresAt = Date.now() + 60 * 60 * 1000;
-      const orderId =
-        "free_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+      const expiresAt = Date.now() + 60 * 1000;
       await tokensCol.doc(token).set({
         token,
-        orderId,
-        materialId,
-        free: true,
+        orderId: null,
+        materialId: req.params.id,
+        customerId: req.customer.userId,
+        via: check.via,
+        free: check.via === "free",
         createdAt: Date.now(),
         expiresAt,
         downloads: 0,
       });
-      await ordersCol.doc(orderId).set({
-        orderId,
+      res.redirect("/api/download/" + token);
+    } catch (e) {
+      console.error("material download error:", e);
+      res.status(500).json({ error: "Download failed" });
+    }
+  },
+);
+
+/* ============================================================
+   FREE REGISTER (legacy — requires login now)
+============================================================ */
+app.post(
+  "/api/free/register",
+  customerAuth,
+  rateLimit(3600000, 20, (r) => "free-" + r.customer.userId),
+  async (req, res) => {
+    try {
+      const { materialId } = req.body || {};
+      if (!materialId)
+        return res.status(400).json({ error: "materialId required" });
+      const matDoc = await materialsCol.doc(materialId).get();
+      if (!matDoc.exists)
+        return res.status(404).json({ error: "Material not found" });
+      const material = { id: matDoc.id, ...matDoc.data() };
+      const custDoc = await customersCol.doc(req.customer.userId).get();
+      if (!custDoc.exists)
+        return res.status(401).json({ error: "unauthorized" });
+      const customer = { id: custDoc.id, ...custDoc.data() };
+      const check = await canDownload(customer, material);
+      if (!check.ok) return res.status(check.code).json({ error: check.error });
+
+      const token = crypto.randomBytes(24).toString("hex");
+      const expiresAt = Date.now() + 60 * 60 * 1000;
+      await tokensCol.doc(token).set({
+        token,
+        orderId: null,
         materialId,
-        materialTitle: mat.title,
-        originalPrice: 0,
-        discount: 0,
-        finalAmount: 0,
-        couponCode: "",
-        customer: clean.customer,
-        customerId: req.customer ? req.customer.userId : null,
-        status: "free",
-        downloadToken: token,
-        createdAt: new Date().toISOString(),
+        customerId: req.customer.userId,
+        via: check.via,
+        free: check.via === "free",
+        createdAt: Date.now(),
+        expiresAt,
+        downloads: 0,
       });
       res.json({ ok: true, downloadUrl: "/api/download/" + token, expiresAt });
     } catch (e) {
@@ -1482,86 +2023,10 @@ app.post(
 );
 
 /* ============================================================
-   PAYMENT — ORDER
+   MATERIAL PURCHASE — ORDER + VERIFY
+   Both require customer auth. Billing info still comes from the body
+   so users can use a different billing name/email if needed.
 ============================================================ */
-app.post(
-  "/api/pay/order",
-  optionalCustomer,
-  rateLimit(60000, 10, (r) => r.ip),
-  async (req, res) => {
-    if (!razorpay)
-      return res.status(503).json({ error: "Payments not configured" });
-    try {
-      const { materialId, customer, couponCode } = req.body || {};
-      const matDoc = await materialsCol.doc(materialId).get();
-      if (!matDoc.exists)
-        return res.status(404).json({ error: "Material not found" });
-      const mat = matDoc.data();
-      if (!(mat.price > 0))
-        return res.status(400).json({ error: "This material is free" });
-      if (mat.status === "draft")
-        return res
-          .status(400)
-          .json({ error: "This material is not available" });
-      const clean = validateCustomer(customer);
-      if (!clean.ok) return res.status(400).json({ error: clean.error });
-      let discount = 0,
-        finalAmount = mat.price,
-        appliedCoupon = null;
-      if (couponCode) {
-        const couponSnap = await couponsCol
-          .where("code", "==", String(couponCode).toUpperCase())
-          .limit(1)
-          .get();
-        const coupon = couponSnap.empty ? null : couponSnap.docs[0].data();
-        const r = applyCoupon(coupon, mat.price);
-        if (!r.valid) return res.status(400).json({ error: r.message });
-        discount = r.discount;
-        finalAmount = r.finalPrice;
-        appliedCoupon = r.code;
-      }
-      if (finalAmount < 1)
-        return res.status(400).json({ error: "Final amount too small." });
-      const order = await razorpay.orders.create({
-        amount: finalAmount * 100,
-        currency: "INR",
-        receipt: "ps_" + materialId + "_" + Date.now(),
-        notes: {
-          materialId,
-          materialTitle: mat.title,
-          coupon: appliedCoupon || "",
-        },
-      });
-      await ordersCol.doc(order.id).set({
-        orderId: order.id,
-        materialId,
-        materialTitle: mat.title,
-        originalPrice: mat.price,
-        discount,
-        finalAmount,
-        couponCode: appliedCoupon,
-        customer: clean.customer,
-        customerId: req.customer ? req.customer.userId : null,
-        status: "created",
-        createdAt: new Date().toISOString(),
-      });
-      res.json({
-        orderId: order.id,
-        amount: order.amount,
-        currency: order.currency,
-        keyId: process.env.RAZORPAY_KEY_ID,
-        material: { id: mat.id, title: mat.title, price: mat.price },
-        customer: clean.customer,
-        discount,
-        finalAmount,
-      });
-    } catch (e) {
-      console.error("razorpay order error:", e);
-      res.status(500).json({ error: "Could not create order. Try again." });
-    }
-  },
-);
-
 function validateCustomer(c) {
   if (!c || typeof c !== "object")
     return { ok: false, error: "Customer details required" };
@@ -1592,12 +2057,103 @@ function validateCustomer(c) {
   return { ok: true, customer: { name, email, phone: digits } };
 }
 
-/* ============================================================
-   PAYMENT — VERIFY
-============================================================ */
+app.post(
+  "/api/pay/order",
+  customerAuth,
+  rateLimit(60000, 10, (r) => "pay-order-" + r.customer.userId),
+  async (req, res) => {
+    if (!razorpay)
+      return res.status(503).json({ error: "Payments not configured" });
+    try {
+      const { materialId, customer, couponCode } = req.body || {};
+      const matDoc = await materialsCol.doc(materialId).get();
+      if (!matDoc.exists)
+        return res.status(404).json({ error: "Material not found" });
+      const mat = matDoc.data();
+      if (!(mat.price > 0))
+        return res.status(400).json({ error: "This material is free" });
+      if (mat.status === "draft")
+        return res
+          .status(400)
+          .json({ error: "This material is not available" });
+
+      const custDoc = await customersCol.doc(req.customer.userId).get();
+      if (!custDoc.exists)
+        return res.status(401).json({ error: "unauthorized" });
+      const dbCust = custDoc.data();
+
+      const clean = validateCustomer({
+        name: (customer && customer.name) || dbCust.name || "",
+        email: (customer && customer.email) || dbCust.email || "",
+        phone: (customer && customer.phone) || "",
+      });
+      if (!clean.ok) return res.status(400).json({ error: clean.error });
+
+      let discount = 0,
+        finalAmount = mat.price,
+        appliedCoupon = null;
+      if (couponCode) {
+        const couponSnap = await couponsCol
+          .where("code", "==", String(couponCode).toUpperCase())
+          .limit(1)
+          .get();
+        const coupon = couponSnap.empty ? null : couponSnap.docs[0].data();
+        const r = applyCoupon(coupon, mat.price);
+        if (!r.valid) return res.status(400).json({ error: r.message });
+        discount = r.discount;
+        finalAmount = r.finalPrice;
+        appliedCoupon = r.code;
+      }
+      if (finalAmount < 1)
+        return res.status(400).json({ error: "Final amount too small." });
+
+      const order = await razorpay.orders.create({
+        amount: finalAmount * 100,
+        currency: "INR",
+        receipt: "ps_" + materialId + "_" + Date.now(),
+        notes: {
+          materialId,
+          materialTitle: mat.title,
+          coupon: appliedCoupon || "",
+          userId: req.customer.userId,
+        },
+      });
+      await ordersCol.doc(order.id).set({
+        orderId: order.id,
+        kind: "material",
+        materialId,
+        materialTitle: mat.title,
+        originalPrice: mat.price,
+        discount,
+        finalAmount,
+        amount: finalAmount,
+        couponCode: appliedCoupon,
+        customer: clean.customer,
+        customerId: req.customer.userId,
+        status: "created",
+        createdAt: new Date().toISOString(),
+      });
+      res.json({
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: process.env.RAZORPAY_KEY_ID,
+        material: { id: mat.id, title: mat.title, price: mat.price },
+        customer: clean.customer,
+        discount,
+        finalAmount,
+      });
+    } catch (e) {
+      console.error("razorpay order error:", e);
+      res.status(500).json({ error: "Could not create order. Try again." });
+    }
+  },
+);
+
 app.post(
   "/api/pay/verify",
-  rateLimit(60000, 20, (r) => r.ip),
+  customerAuth,
+  rateLimit(60000, 20, (r) => "pay-verify-" + r.customer.userId),
   async (req, res) => {
     if (!razorpay)
       return res.status(503).json({ error: "Payments not configured" });
@@ -1609,16 +2165,22 @@ app.post(
       if (!orderDoc.exists)
         return res.status(404).json({ error: "Order not found" });
       const order = orderDoc.data();
+      if (order.customerId !== req.customer.userId)
+        return res.status(403).json({ error: "Not your order" });
+
       const expected = crypto
         .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
         .update(orderId + "|" + paymentId)
         .digest("hex");
-      if (expected !== signature) {
+      const a = Buffer.from(expected, "hex");
+      const b = Buffer.from(String(signature), "hex");
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
         await ordersCol
           .doc(orderId)
           .update({ status: "failed", failedReason: "Signature mismatch" });
         return res.status(400).json({ error: "Payment verification failed" });
       }
+
       if (order.status === "paid" && order.downloadToken) {
         const tDoc = await tokensCol.doc(order.downloadToken).get();
         if (tDoc.exists) {
@@ -1631,6 +2193,7 @@ app.post(
             });
         }
       }
+
       if (order.couponCode) {
         const couponSnap = await couponsCol
           .where("code", "==", order.couponCode)
@@ -1643,12 +2206,14 @@ app.post(
             .update({ uses: (cDoc.data().uses || 0) + 1 });
         }
       }
+
       const token = crypto.randomBytes(24).toString("hex");
       const expiresAt = Date.now() + 60 * 60 * 1000;
       await tokensCol.doc(token).set({
         token,
         orderId,
         materialId: order.materialId,
+        customerId: req.customer.userId,
         createdAt: Date.now(),
         expiresAt,
         downloads: 0,
@@ -1668,7 +2233,7 @@ app.post(
 );
 
 /* ============================================================
-   DOWNLOAD
+   DOWNLOAD (token-based file stream)
 ============================================================ */
 app.get("/api/download/:token", async (req, res) => {
   res.set("X-Robots-Tag", "noindex, nofollow");
@@ -1678,12 +2243,15 @@ app.get("/api/download/:token", async (req, res) => {
     const t = tDoc.data();
     if (t.expiresAt < Date.now())
       return res.status(410).send("This download link has expired");
+
     const mDoc = await materialsCol.doc(t.materialId).get();
     if (!mDoc.exists) return res.status(404).send("Material not found");
     const m = mDoc.data();
+
     const candidates = [];
     if (m.privateFileUrl) candidates.push(m.privateFileUrl);
     if (m.fileUrl && m.fileUrl !== m.privateFileUrl) candidates.push(m.fileUrl);
+
     let filePath = null,
       externalUrl = null;
     for (const url of candidates) {
@@ -1718,12 +2286,13 @@ app.get("/api/download/:token", async (req, res) => {
         .status(404)
         .send(
           "The file for this product has not been uploaded yet. Please contact support with your order ID: " +
-            t.orderId,
+            (t.orderId || "(download)"),
         );
     }
     await tokensCol
       .doc(req.params.token)
       .update({ downloads: (t.downloads || 0) + 1 });
+
     const safeName =
       (m.title || "prepshelf")
         .replace(/[^\w\s.-]/g, "")
@@ -1744,6 +2313,26 @@ app.get("/api/download/:token", async (req, res) => {
 /* ============================================================
    ADMIN API
 ============================================================ */
+function mapCustomerForAdmin(doc) {
+  const u = doc.data();
+  const now = Date.now();
+  const hasActivePass =
+    u.pass &&
+    u.pass.status === "active" &&
+    new Date(u.pass.expiresAt).getTime() > now;
+  return {
+    id: doc.id,
+    name: u.name || "",
+    email: u.email || "",
+    provider: u.googleId ? "google" : "password",
+    createdAt: u.createdAt || "",
+    lastLoginAt: u.lastLoginAt || "",
+    pass: hasActivePass
+      ? { planId: u.pass.planId, expiresAt: u.pass.expiresAt }
+      : null,
+  };
+}
+
 app.get("/api/admin/all", auth, async (_req, res) => {
   try {
     const [
@@ -1764,17 +2353,7 @@ app.get("/api/admin/all", auth, async (_req, res) => {
     const clean = (snap) =>
       snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     const customers = customersSnap.docs
-      .map((doc) => {
-        const u = doc.data();
-        return {
-          id: doc.id,
-          name: u.name || "",
-          email: u.email || "",
-          provider: u.googleId ? "google" : "password",
-          createdAt: u.createdAt || "",
-          lastLoginAt: u.lastLoginAt || "",
-        };
-      })
+      .map(mapCustomerForAdmin)
       .sort((a, b) =>
         String(b.createdAt || "").localeCompare(String(a.createdAt || "")),
       );
@@ -1809,17 +2388,7 @@ app.get("/api/admin/customers", auth, async (_req, res) => {
   try {
     const snap = await customersCol.get();
     const rows = snap.docs
-      .map((doc) => {
-        const u = doc.data();
-        return {
-          id: doc.id,
-          name: u.name || "",
-          email: u.email || "",
-          provider: u.googleId ? "google" : "password",
-          createdAt: u.createdAt || "",
-          lastLoginAt: u.lastLoginAt || "",
-        };
-      })
+      .map(mapCustomerForAdmin)
       .sort((a, b) =>
         String(b.createdAt || "").localeCompare(String(a.createdAt || "")),
       );
@@ -1836,6 +2405,96 @@ app.get("/api/admin/customers/:id/orders", auth, async (req, res) => {
     res.json(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
   } catch (e) {
     console.error(e);
+    res.status(500).json({ error: "DB error" });
+  }
+});
+
+app.get("/api/admin/subscriptions", auth, async (_req, res) => {
+  try {
+    const snap = await customersCol.get();
+    const now = Date.now();
+    const rows = [];
+    snap.docs.forEach((doc) => {
+      const c = doc.data();
+      if (!c.pass || c.pass.status !== "active") return;
+      if (new Date(c.pass.expiresAt).getTime() <= now) return;
+      rows.push({
+        customerId: doc.id,
+        name: c.name || "",
+        email: c.email || "",
+        planId: c.pass.planId,
+        startedAt: c.pass.startedAt || null,
+        expiresAt: c.pass.expiresAt,
+      });
+    });
+    rows.sort((a, b) => String(a.expiresAt).localeCompare(String(b.expiresAt)));
+    res.json(rows);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "DB error" });
+  }
+});
+
+/* Grant a pass manually (useful for support / offline payments). */
+app.post("/api/admin/passes/grant", auth, async (req, res) => {
+  try {
+    const { customerId, planId, days, extend } = req.body || {};
+    if (!customerId)
+      return res.status(400).json({ error: "customerId required" });
+    const plan = planId ? await getEnabledPlan(planId) : null;
+    const durationDays = Number(days) || (plan && plan.durationDays) || 30;
+    if (!(durationDays >= 1 && durationDays <= 36500))
+      return res.status(400).json({ error: "Invalid durationDays" });
+
+    const custDoc = await customersCol.doc(customerId).get();
+    if (!custDoc.exists)
+      return res.status(404).json({ error: "Customer not found" });
+    const c = custDoc.data();
+    const now = new Date();
+    const current = c.pass;
+    const isActive =
+      current &&
+      current.status === "active" &&
+      new Date(current.expiresAt) > now;
+    const base = extend && isActive ? new Date(current.expiresAt) : now;
+    const newExpiry = new Date(base.getTime() + durationDays * 864e5);
+
+    await customersCol.doc(customerId).set(
+      {
+        pass: {
+          planId: (plan && plan.id) || planId || "manual",
+          status: "active",
+          startedAt: isActive ? current.startedAt : now.toISOString(),
+          expiresAt: newExpiry.toISOString(),
+          grantedBy: "admin",
+        },
+      },
+      { merge: true },
+    );
+    const pass = await getCustomerPass(customerId);
+    res.json({ ok: true, pass });
+  } catch (e) {
+    console.error("admin grant pass error:", e);
+    res.status(500).json({ error: "DB error" });
+  }
+});
+
+app.post("/api/admin/passes/revoke", auth, async (req, res) => {
+  try {
+    const { customerId } = req.body || {};
+    if (!customerId)
+      return res.status(400).json({ error: "customerId required" });
+    const custDoc = await customersCol.doc(customerId).get();
+    if (!custDoc.exists)
+      return res.status(404).json({ error: "Customer not found" });
+    const c = custDoc.data();
+    if (!c.pass) return res.json({ ok: true });
+    await customersCol
+      .doc(customerId)
+      .set({ pass: { ...c.pass, status: "cancelled" } }, { merge: true });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("admin revoke pass error:", e);
     res.status(500).json({ error: "DB error" });
   }
 });
@@ -1901,6 +2560,13 @@ app.delete("/api/materials/:id", auth, async (req, res) => {
 app.put("/api/settings", auth, async (req, res) => {
   try {
     const patch = req.body || {};
+
+    // Validate the pass config before saving
+    if (patch.passes) {
+      const v = validatePassesConfig(patch.passes);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+    }
+
     if (patch.adminPassword && !looksHashed(patch.adminPassword)) {
       patch.adminPassword = hashPassword(patch.adminPassword);
     }
@@ -2111,6 +2777,7 @@ app.get("/api/export", auth, async (_req, res) => {
           createdAt: u.createdAt,
           lastLoginAt: u.lastLoginAt,
           googleId: u.googleId || "",
+          pass: u.pass || null,
         };
       }),
       settings: safe,
@@ -2124,6 +2791,10 @@ app.get("/api/export", auth, async (_req, res) => {
 app.post("/api/import", auth, async (req, res) => {
   try {
     const data = req.body || {};
+    if (data.settings && data.settings.passes) {
+      const v = validatePassesConfig(data.settings.passes);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+    }
     const writeAll = async (col, arr) => {
       if (!Array.isArray(arr)) return;
       const existing = await col.get();
@@ -2185,6 +2856,8 @@ app.post("/api/reset", auth, async (_req, res) => {
 
 /* ============================================================
    STATIC
+   Guard /uploads so only image files can be served publicly.
+   PDFs must go through /api/download/:token.
 ============================================================ */
 app.use("/admin", express.static(path.join(__dirname, "admin")));
 app.get("/admin", (_req, res) => res.redirect("/admin/admin.html"));
@@ -2192,10 +2865,18 @@ app.get("/admin/", (_req, res) => res.redirect("/admin/admin.html"));
 
 app.use(
   "/uploads",
+  (req, res, next) => {
+    const isImage = /\.(png|jpg|jpeg|webp|gif)$/i.test(req.path);
+    if (!isImage) return res.status(403).send("Forbidden");
+    next();
+  },
   express.static(PUBLIC_UPLOAD, {
     setHeaders: (res) => res.setHeader("X-Robots-Tag", "noindex"),
   }),
 );
+
+// Private uploads are never served statically — only via /api/download/:token.
+app.use("/private", (req, res) => res.status(403).send("Forbidden"));
 
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -2240,12 +2921,23 @@ if (require.main === module) {
             PORT +
             "/pay.html?id=<material-id>",
         );
-        console.log("      Pass:    " + ADMIN_PASSWORD);
+        console.log(
+          "      Pass:    http://localhost:" +
+            PORT +
+            "/pay.html?plan=<plan-id>",
+        );
+        console.log("      Passwd:  " + ADMIN_PASSWORD);
         console.log(
           "      Pay:     " +
             (PAYMENTS_ENABLED
               ? "💳 Razorpay ENABLED"
               : "❌ Razorpay not configured"),
+        );
+        console.log(
+          "      Webhook: " +
+            (process.env.RAZORPAY_WEBHOOK_SECRET
+              ? "✅ configured"
+              : "⚠  RAZORPAY_WEBHOOK_SECRET not set"),
         );
         console.log("");
       });

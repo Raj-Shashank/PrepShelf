@@ -685,8 +685,6 @@
       #fatal[hidden] {
         display: none;
       }
-
-      /* ---------- auth tabs + google ---------- */
       .auth-tabs {
         display: flex;
         gap: 6px;
@@ -756,8 +754,6 @@
         min-height: 44px;
         align-items: center;
       }
-
-      /* ---------- analytics ---------- */
       .an-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -859,8 +855,6 @@
       .feed li:last-child {
         border-bottom: 0;
       }
-
-      /* ---------- tutorial ---------- */
       .tut {
         border: 1px solid #d6dffb;
         background: var(--blue-tint);
@@ -928,8 +922,6 @@
         border-radius: 12px;
         padding: 12px 14px;
       }
-
-      /* ---------- invoice ---------- */
       .inv-wrap {
         padding: 22px;
         overflow: auto;
@@ -1042,8 +1034,6 @@
         color: var(--muted);
         text-align: center;
       }
-
-      /* ---------- storage ---------- */
       .store-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -1076,6 +1066,28 @@
         display: block;
         height: 100%;
         background: var(--blue);
+      }
+
+      /* ---- NEW: passes editor card (uses existing .rep-row / .field) ---- */
+      .pass-editor-plan {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        background: var(--paper);
+      }
+      .pass-editor-plan .plan-meta {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-top: 4px;
+      }
+      .pass-editor-plan .plan-meta .check {
+        padding: 6px 10px;
+        font-size: 0.86rem;
       }
 
       @media (max-width: 1024px) {
@@ -1199,7 +1211,14 @@
             setToken("");
             throw new Error("unauthorized");
           }
-          if (!r.ok) throw new Error(method + " " + path + " -> " + r.status);
+          if (!r.ok) {
+            let msg = method + " " + path + " -> " + r.status;
+            try {
+              const d = await r.json();
+              if (d && d.error) msg = d.error;
+            } catch (e) {}
+            throw new Error(msg);
+          }
           return r.json();
         }
         async function apiTry(method, paths, body) {
@@ -1212,7 +1231,7 @@
           return "";
         }
 
-        /* ============ LOCAL DELETED ORDERS (fallback) ============ */
+        /* ============ LOCAL DELETED ORDERS ============ */
         const DELETED_ORDERS_KEY = "ps_deleted_order_ids";
         function readDeletedOrders() {
           try {
@@ -1290,6 +1309,12 @@
             points: "",
             buttonLabel: "Get the pass",
           },
+          passes: {
+            enabled: true,
+            title: "All-Exam Pass",
+            subtitle: "every exam, one payment",
+            plans: [],
+          },
           ads: {
             enabled: false,
             clientId: "",
@@ -1315,6 +1340,7 @@
             show: {
               tracks: true,
               featured: true,
+              passes: true,
               bundle: true,
               lead: true,
               faq: true,
@@ -1323,7 +1349,7 @@
           materialsPage: { title: "Study material", text: "" },
         };
 
-        /* ============ ADS NORMALISER (backwards compatible) ============ */
+        /* ============ ADS NORMALISER ============ */
         function normalizeAdSlot(v) {
           if (typeof v === "string") {
             return Object.assign({}, AD_SLOT_DEFAULTS, { slotId: v });
@@ -1336,7 +1362,6 @@
           Object.keys(ads.slots).forEach((k) => {
             ads.slots[k] = normalizeAdSlot(ads.slots[k]);
           });
-          // Ensure every known slot exists
           Object.keys(DEFAULT_SETTINGS.ads.slots).forEach((k) => {
             if (!ads.slots[k])
               ads.slots[k] = Object.assign({}, AD_SLOT_DEFAULTS);
@@ -1598,6 +1623,7 @@
           coupons: [],
           orders: [],
           customers: [],
+          subscriptions: [],
           paymentsEnabled: false,
           settings: null,
           matQ: "",
@@ -1625,6 +1651,12 @@
             );
           } catch (e) {
             state.orders = [];
+          }
+          // Subscriptions (best-effort — endpoint may not exist on older servers)
+          try {
+            state.subscriptions = await apiGet("/api/admin/subscriptions");
+          } catch (e) {
+            state.subscriptions = [];
           }
         }
 
@@ -1727,6 +1759,16 @@
           } catch (e) {
             setLoginError(e.message || "Google sign-in failed");
           }
+        }
+
+        function setLoginError(msg) {
+          const el = document.getElementById("login-err");
+          if (!el) return;
+          if (!msg) {
+            el.innerHTML = "";
+            return;
+          }
+          el.innerHTML = '<div class="login-err">' + esc(msg) + "</div>";
         }
 
         /* ============ FORM BUILDERS ============ */
@@ -1969,6 +2011,493 @@
               .join("") +
             "</div>"
           );
+        }
+
+        /* ============================================================
+           PASS HELPERS  (used only by the All-Exam Pass banner section
+           and the Passes & Subscriptions view — nothing else changed)
+        ============================================================ */
+        const DEFAULT_PASS_PLANS = [
+          {
+            id: "monthly",
+            name: "Monthly",
+            price: 199,
+            mrp: 399,
+            interval: "month",
+            durationDays: 30,
+            enabled: true,
+            highlight: false,
+            order: 1,
+            badge: "",
+            ctaLabel: "Start monthly",
+            examIds: [],
+            benefits: [
+              "Every paid pack, every exam",
+              "All new material while active",
+              "Cancel anytime — no auto-renew",
+            ],
+            externalUrl: "",
+          },
+          {
+            id: "yearly",
+            name: "Yearly",
+            price: 1499,
+            mrp: 2499,
+            interval: "year",
+            durationDays: 365,
+            enabled: true,
+            highlight: true,
+            order: 2,
+            badge: "Best value",
+            ctaLabel: "Start yearly",
+            examIds: [],
+            benefits: [
+              "Everything in Monthly",
+              "2 months free vs monthly",
+              "Priority on new drops",
+            ],
+            externalUrl: "",
+          },
+        ];
+
+        function passPlansData() {
+          const p = state.settings && state.settings.passes;
+          if (p && Array.isArray(p.plans) && p.plans.length > 0) {
+            return JSON.parse(JSON.stringify(p.plans));
+          }
+          const b = (state.settings && state.settings.bundle) || {};
+          if (b.enabled !== false && Number(b.price) > 0) {
+            return [
+              {
+                id: "annual",
+                name: "Annual",
+                price: Number(b.price) || 999,
+                mrp: Number(b.mrp) || 0,
+                interval: "year",
+                durationDays: 365,
+                enabled: true,
+                highlight: true,
+                order: 1,
+                badge: "",
+                ctaLabel: b.buttonLabel || "Get the pass",
+                examIds: [],
+                benefits: String(b.points || "")
+                  .split("\n")
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+                externalUrl: b.url || "",
+              },
+            ];
+          }
+          return JSON.parse(JSON.stringify(DEFAULT_PASS_PLANS));
+        }
+
+        function passesSettings() {
+          const p = state.settings && state.settings.passes;
+          if (p && Array.isArray(p.plans) && p.plans.length > 0) {
+            return {
+              enabled: p.enabled !== false,
+              title: p.title || "All-Exam Pass",
+              subtitle: p.subtitle || "every exam, one payment",
+            };
+          }
+          const b = (state.settings && state.settings.bundle) || {};
+          return {
+            enabled: b.enabled !== false,
+            title: b.title || "All-Exam Pass",
+            subtitle: b.subtitle || "every exam, one payment",
+          };
+        }
+
+        /* Individual field builder for the passes editor. Uses the same
+           visual language (.field / .input / .check) as fld() but reads
+           through [data-pass-field] so we can rebuild the plan list
+           without touching the global form reader. */
+        function passFld(o) {
+          const id = "pf_" + String(o.key).replace(/[^\w]/g, "_") + "_" + o.idx;
+          const attrs =
+            'id="' +
+            id +
+            '" data-pass-field="' +
+            esc(o.key) +
+            '" data-idx="' +
+            o.idx +
+            '"' +
+            (o.req ? " required" : "") +
+            (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "");
+          if (o.type === "checkbox") {
+            return (
+              '<label class="check"><input type="checkbox" data-pass-field="' +
+              esc(o.key) +
+              '" data-idx="' +
+              o.idx +
+              '"' +
+              (o.value ? " checked" : "") +
+              "><span>" +
+              esc(o.label) +
+              "</span></label>"
+            );
+          }
+          let ctl;
+          if (o.type === "textarea") {
+            ctl =
+              '<textarea class="textarea" rows="' +
+              (o.rows || 4) +
+              '" ' +
+              attrs +
+              ">" +
+              esc(o.value || "") +
+              "</textarea>";
+          } else if (o.type === "select") {
+            ctl =
+              '<select class="select" ' +
+              attrs +
+              ">" +
+              (o.opts || [])
+                .map((x) => {
+                  const v = typeof x === "object" ? x.value : x;
+                  const l = typeof x === "object" ? x.label : x;
+                  return (
+                    '<option value="' +
+                    esc(v) +
+                    '"' +
+                    (String(o.value) === String(v) ? " selected" : "") +
+                    ">" +
+                    esc(l) +
+                    "</option>"
+                  );
+                })
+                .join("") +
+              "</select>";
+          } else {
+            ctl =
+              '<input class="input" type="' +
+              (o.type || "text") +
+              '"' +
+              (o.type === "number" ? ' step="any"' : "") +
+              ' value="' +
+              esc(o.value == null ? "" : o.value) +
+              '" ' +
+              attrs +
+              ">";
+          }
+          return (
+            '<div class="field' +
+            (o.full ? " full" : "") +
+            '"><label for="' +
+            id +
+            '">' +
+            esc(o.label) +
+            "</label>" +
+            ctl +
+            (o.hint ? '<small class="hint">' + esc(o.hint) + "</small>" : "") +
+            "</div>"
+          );
+        }
+
+        function renderPassPlanCard(pl, idx) {
+          const plan = pl || {};
+          const benefits = Array.isArray(plan.benefits)
+            ? plan.benefits.join("\n")
+            : "";
+          const scope = Array.isArray(plan.examIds)
+            ? plan.examIds.join(",")
+            : "";
+          return (
+            '<div class="pass-editor-plan" data-pass-idx="' +
+            idx +
+            '">' +
+            '<button type="button" class="rep-del" data-act="del-pass-plan" data-idx="' +
+            idx +
+            '" title="Remove plan">✕</button>' +
+            '<div class="form">' +
+            passFld({
+              key: "name",
+              label: "Plan name",
+              idx,
+              value: plan.name || "",
+              req: true,
+            }) +
+            passFld({
+              key: "id",
+              label: "Plan ID (slug)",
+              idx,
+              value: plan.id || "",
+              hint: "2–32 chars: a-z, 0-9, dashes. Should not change after customers start buying.",
+            }) +
+            passFld({
+              key: "price",
+              label: "Price (₹)",
+              type: "number",
+              idx,
+              value: plan.price || 0,
+            }) +
+            passFld({
+              key: "mrp",
+              label: "MRP (₹)",
+              type: "number",
+              idx,
+              value: plan.mrp || 0,
+            }) +
+            passFld({
+              key: "interval",
+              label: "Billing rhythm",
+              type: "select",
+              idx,
+              value: plan.interval || "month",
+              opts: [
+                { value: "month", label: "Per month" },
+                { value: "year", label: "Per year" },
+                { value: "custom", label: "Custom duration" },
+              ],
+            }) +
+            passFld({
+              key: "durationDays",
+              label: "Duration (days)",
+              type: "number",
+              idx,
+              value: plan.durationDays || 30,
+              hint: "30 = 1 month, 365 = 1 year, 36500 = lifetime.",
+            }) +
+            passFld({
+              key: "badge",
+              label: "Badge (optional)",
+              idx,
+              value: plan.badge || "",
+              ph: "e.g. Best value",
+            }) +
+            passFld({
+              key: "ctaLabel",
+              label: "Button label",
+              idx,
+              value: plan.ctaLabel || "",
+              ph: "e.g. Start monthly",
+            }) +
+            passFld({
+              key: "examIds",
+              label: "Exam scope (comma ids — blank = every exam)",
+              idx,
+              value: scope,
+              hint: "e.g. ssc,banking",
+              full: true,
+            }) +
+            passFld({
+              key: "benefits",
+              label: "Benefits (one per line)",
+              type: "textarea",
+              rows: 4,
+              idx,
+              value: benefits,
+              full: true,
+            }) +
+            passFld({
+              key: "externalUrl",
+              label: "External payment URL (optional)",
+              idx,
+              value: plan.externalUrl || "",
+              ph: "https://…",
+              hint: "Leave empty to use the built-in checkout.",
+              full: true,
+            }) +
+            "</div>" +
+            '<div class="plan-meta">' +
+            passFld({
+              key: "enabled",
+              label: "Enabled",
+              type: "checkbox",
+              idx,
+              value: plan.enabled !== false,
+            }) +
+            passFld({
+              key: "highlight",
+              label: "Highlight this plan",
+              type: "checkbox",
+              idx,
+              value: !!plan.highlight,
+            }) +
+            "</div>" +
+            "</div>"
+          );
+        }
+
+        function readPassPlansFromDOM() {
+          const idxSet = new Set();
+          $$("[data-pass-idx]").forEach((el) =>
+            idxSet.add(Number(el.dataset.passIdx)),
+          );
+          const sorted = Array.from(idxSet).sort((a, b) => a - b);
+          const plans = [];
+          sorted.forEach((idx, order) => {
+            const plan = {
+              id: "",
+              name: "",
+              price: 0,
+              mrp: 0,
+              interval: "month",
+              durationDays: 30,
+              enabled: true,
+              highlight: false,
+              order: order + 1,
+              badge: "",
+              ctaLabel: "",
+              examIds: [],
+              benefits: [],
+              externalUrl: "",
+            };
+            $$('[data-idx="' + idx + '"][data-pass-field]').forEach((el) => {
+              const k = el.dataset.passField;
+              if (k === "enabled" || k === "highlight") plan[k] = !!el.checked;
+              else if (k === "examIds")
+                plan.examIds = String(el.value)
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter(Boolean);
+              else if (k === "benefits")
+                plan.benefits = String(el.value)
+                  .split("\n")
+                  .map((x) => x.trim())
+                  .filter(Boolean);
+              else if (k === "price" || k === "mrp" || k === "durationDays")
+                plan[k] = Number(el.value) || 0;
+              else plan[k] = String(el.value || "").trim();
+            });
+            if (!plan.id && plan.name) {
+              plan.id = plan.name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "");
+            }
+            if (plan.id || plan.name) plans.push(plan);
+          });
+          return plans;
+        }
+
+        function refreshPassPlansList() {
+          const list = document.getElementById("pass-plans-list");
+          if (!list) return;
+          const plans = readPassPlansFromDOM();
+          list.innerHTML = plans.length
+            ? plans.map((pl, i) => renderPassPlanCard(pl, i)).join("")
+            : '<p class="muted" style="padding:16px;text-align:center">No plans yet. Click “+ Add plan”.</p>';
+        }
+
+        async function savePasses() {
+          const plans = readPassPlansFromDOM();
+          const masterEnabled = !!(
+            document.querySelector('input[name="passes.enabled"]') || {}
+          ).checked;
+          const titleEl = document.querySelector('input[name="passes.title"]');
+          const subtitleEl = document.querySelector(
+            'input[name="passes.subtitle"]',
+          );
+          const title = titleEl ? String(titleEl.value || "").trim() : "";
+          const subtitle = subtitleEl
+            ? String(subtitleEl.value || "").trim()
+            : "";
+
+          if (masterEnabled && plans.length === 0) {
+            toast("Add at least one plan, or turn the banner off");
+            return;
+          }
+          const seen = new Set();
+          for (const pl of plans) {
+            if (!/^[a-z0-9-]{2,32}$/.test(pl.id)) {
+              toast(
+                'Plan id "' +
+                  pl.id +
+                  '" is invalid (2–32 chars: a-z, 0-9, dashes)',
+              );
+              return;
+            }
+            if (seen.has(pl.id)) {
+              toast('Duplicate plan id "' + pl.id + '"');
+              return;
+            }
+            seen.add(pl.id);
+            if (!(Number(pl.durationDays) >= 1)) {
+              toast('Plan "' + pl.id + '" needs a duration of at least 1 day');
+              return;
+            }
+          }
+
+          const btn = document.querySelector('[data-act="save-passes"]');
+          const orig = btn ? btn.textContent : "";
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Saving…";
+          }
+
+          const passesPayload = {
+            enabled: masterEnabled,
+            title: title || "All-Exam Pass",
+            subtitle: subtitle,
+            plans: plans,
+          };
+          const firstPaid = plans.find((p) => Number(p.price) > 0) || plans[0];
+          const body = { passes: passesPayload };
+          if (firstPaid) {
+            body.bundle = {
+              enabled: masterEnabled,
+              title: title || "All-Exam Pass",
+              subtitle: subtitle,
+              price: Number(firstPaid.price) || 0,
+              mrp: Number(firstPaid.mrp) || 0,
+              buttonLabel: firstPaid.ctaLabel || "Get the pass",
+              url: firstPaid.externalUrl || "",
+              points: Array.isArray(firstPaid.benefits)
+                ? firstPaid.benefits.join("\n")
+                : "",
+            };
+          }
+
+          try {
+            await apiSend("PUT", "/api/settings", body);
+            toast("Passes saved");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Save failed");
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = orig;
+            }
+          }
+        }
+
+        function addPassPlan() {
+          const plans = readPassPlansFromDOM();
+          const n = plans.length + 1;
+          plans.push({
+            id: "plan-" + n + "-" + uid().slice(0, 3),
+            name: "New plan",
+            price: 199,
+            mrp: 0,
+            interval: "month",
+            durationDays: 30,
+            enabled: true,
+            highlight: false,
+            order: n,
+            badge: "",
+            ctaLabel: "Get the pass",
+            examIds: [],
+            benefits: [],
+            externalUrl: "",
+          });
+          const list = document.getElementById("pass-plans-list");
+          if (list)
+            list.innerHTML = plans
+              .map((pl, i) => renderPassPlanCard(pl, i))
+              .join("");
+        }
+
+        function delPassPlan(idx) {
+          const plans = readPassPlansFromDOM();
+          plans.splice(idx, 1);
+          const list = document.getElementById("pass-plans-list");
+          if (list)
+            list.innerHTML = plans.length
+              ? plans.map((pl, i) => renderPassPlanCard(pl, i)).join("")
+              : '<p class="muted" style="padding:16px;text-align:center">No plans yet. Click “+ Add plan”.</p>';
         }
 
         /* ============ VIEWS ============ */
@@ -2366,11 +2895,17 @@
           if (t) t.innerHTML = matRowsHtml();
         }
 
+        /* ============================================================
+           HOME PAGE
+           Only the "All-Exam Pass banner" card is different — it is
+           now a full multi-plan editor. Everything else is identical.
+        ============================================================ */
         function viewHomePage() {
           const H = state.settings.home;
           const show = H.show || {};
-          const b = state.settings.bundle || {};
-          const bundleOn = b.enabled !== false;
+          const ps = passesSettings();
+          const plans = passPlansData();
+
           const pickGrid = state.materials.length
             ? '<div class="pick-grid">' +
               state.materials
@@ -2397,7 +2932,7 @@
           return (
             pageHead(
               "Home page",
-              "Section titles, the featured list, the All-Exam Pass banner, the notify box and the FAQ.",
+              "Section titles, the featured list, the All-Exam Pass plans, the notify box and the FAQ.",
             ) +
             '<form class="card" data-form="settings"><h2>Choose your path (playlist of tracks)</h2><div class="form">' +
             fld({
@@ -2425,63 +2960,42 @@
             "</div><h3>Pick which books appear here</h3>" +
             pickGrid +
             '<div class="form-actions left"><button class="btn btn-primary" type="submit">Save home page</button></div></form>' +
-            '<form class="card" data-form="settings"><h2>All-Exam Pass banner</h2>' +
+            /* ============ NEW: All-Exam Pass banner — multi-plan editor ============ */
+            '<div class="card"><h2>All-Exam Pass banner</h2>' +
             '<div class="toggle-row ' +
-            (bundleOn ? "on" : "") +
+            (ps.enabled ? "on" : "") +
             '">' +
             '<div><div class="tlabel">' +
-            (bundleOn
+            (ps.enabled
               ? "Banner is ON — visible on home page"
               : "Banner is OFF — hidden from home page") +
             "</div>" +
-            '<div class="tdesc">Turn off to hide the All-Exam Pass banner completely.</div></div>' +
-            '<label class="switch"><input type="checkbox" name="bundle.enabled"' +
-            (bundleOn ? " checked" : "") +
+            '<div class="tdesc">Turning this off hides the whole pass section on the site. Existing customers keep their active pass until it expires.</div></div>' +
+            '<label class="switch"><input type="checkbox" name="passes.enabled"' +
+            (ps.enabled ? " checked" : "") +
             "><span></span></label></div>" +
             '<div class="form">' +
             fld({
-              name: "bundle.title",
-              label: "Title",
-              value: b.title,
+              name: "passes.title",
+              label: "Banner title",
+              value: ps.title,
               req: true,
             }) +
             fld({
-              name: "bundle.subtitle",
-              label: "Subtitle",
-              value: b.subtitle,
+              name: "passes.subtitle",
+              label: "Banner subtitle",
+              value: ps.subtitle,
             }) +
-            fld({
-              name: "bundle.price",
-              label: "Price (Rs)",
-              type: "number",
-              value: b.price,
-            }) +
-            fld({
-              name: "bundle.mrp",
-              label: "Original price (Rs)",
-              type: "number",
-              value: b.mrp,
-            }) +
-            fld({
-              name: "bundle.buttonLabel",
-              label: "Button label",
-              value: b.buttonLabel,
-            }) +
-            fld({
-              name: "bundle.url",
-              label: "Payment link",
-              type: "url",
-              value: b.url,
-            }) +
-            fld({
-              name: "bundle.points",
-              label: "Benefit points (one per line)",
-              type: "textarea",
-              rows: 6,
-              value: b.points,
-              full: true,
-            }) +
-            '</div><div class="form-actions left"><button class="btn btn-primary" type="submit">Save home page</button></div></form>' +
+            "</div>" +
+            "<h3>Plans</h3>" +
+            '<p class="hint" style="margin-bottom:12px">Each plan becomes one card on the home page. Uncheck “Enabled” to hide a plan without deleting it. Exam scope blank = covers every exam. Interval “Custom duration” lets you add a quarterly, half-yearly or lifetime plan.</p>' +
+            '<div id="pass-plans-list">' +
+            plans.map((pl, i) => renderPassPlanCard(pl, i)).join("") +
+            "</div>" +
+            '<div style="margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" data-act="add-pass-plan">+ Add plan</button></div>' +
+            '<div class="form-actions left"><button type="button" class="btn btn-primary" data-act="save-passes">Save passes</button></div>' +
+            "</div>" +
+            /* ============ end All-Exam Pass banner ============ */
             '<form class="card" data-form="settings"><h2>Notify me box</h2><div class="form">' +
             fld({
               name: "home.leadTitle",
@@ -2518,10 +3032,10 @@
               value: show.featured,
             }) +
             fld({
-              name: "home.show.bundle",
+              name: "home.show.passes",
               label: "All-Exam Pass banner",
               type: "checkbox",
-              value: show.bundle,
+              value: show.passes !== false && show.bundle !== false,
             }) +
             fld({
               name: "home.show.lead",
@@ -2613,7 +3127,7 @@
               "Payment — Razorpay",
               "Razorpay is configured through the server's .env file for security. This page is informational.",
             ) +
-            '<div class="callout"><b>Keys live in .env only.</b> Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> to your project\'s <code>.env</code> file, then restart the server. They must never be stored in the database or sent to the browser.</div>' +
+            '<div class="callout"><b>Keys live in .env only.</b> Add <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code> and <code>RAZORPAY_WEBHOOK_SECRET</code> to your project\'s <code>.env</code> file, then restart the server. They must never be stored in the database or sent to the browser.</div>' +
             '<div class="card">' +
             "<h2>Razorpay status</h2>" +
             '<div class="toggle-row ' +
@@ -2624,7 +3138,7 @@
             "</div>" +
             '<div class="tdesc">' +
             (enabled
-              ? "Customers can pay through the built-in checkout at /pay.html."
+              ? "Customers can pay for passes and material through the built-in checkout."
               : "Buy buttons are disabled until the server sees both Razorpay keys.") +
             "</div></div>" +
             '<span class="badge ' +
@@ -2707,7 +3221,6 @@
           );
         }
 
-        /* ---------------- ORDERS & SALES ---------------- */
         function viewOrders() {
           const rows = (state.orders || [])
             .slice()
@@ -2731,10 +3244,14 @@
                           : '<span class="badge badge--amber">Pending</span>';
                   const date = fmtDate(o.paidAt || o.createdAt);
                   const c = o.customer || {};
+                  const title =
+                    o.kind === "pass"
+                      ? esc((o.planName || o.planId || "Pass") + " pass")
+                      : esc(o.materialTitle || o.materialId || "—");
                   return (
                     "<tr>" +
                     "<td><b>" +
-                    esc(o.materialTitle || o.materialId || "—") +
+                    title +
                     '</b><div class="muted tiny">' +
                     esc(o.orderId || key || "") +
                     "</div></td>" +
@@ -2795,7 +3312,7 @@
           return (
             pageHead(
               "Orders & sales",
-              "Every paid purchase and free download. Open an invoice, download it, or remove a record.",
+              "Every paid purchase, pass purchase and free download.",
               '<button class="btn btn-primary" data-act="export-orders-csv">Download orders (CSV)</button>' +
                 '<button class="btn btn-ghost" data-act="export-customers-csv">Download customers (CSV)</button>' +
                 (hiddenCount
@@ -2864,13 +3381,14 @@
           );
         }
 
-        /* ---------------- CUSTOMERS ---------------- */
         function viewCustomers() {
           const rows = state.customers || [];
           const body = rows.length
             ? rows
-                .map(
-                  (c) =>
+                .map((c) => {
+                  const activePass =
+                    c.pass && new Date(c.pass.expiresAt).getTime() > Date.now();
+                  return (
                     "<tr>" +
                     "<td><b>" +
                     esc(c.name || "—") +
@@ -2884,15 +3402,22 @@
                     esc(c.provider || "password") +
                     "</td>" +
                     "<td>" +
-                    esc(fmtDate(c.createdAt)) +
+                    (activePass
+                      ? '<span class="badge badge--green">' +
+                        esc(c.pass.planId) +
+                        " till " +
+                        esc(fmtDate(c.pass.expiresAt)) +
+                        "</span>"
+                      : '<span class="muted">—</span>') +
                     "</td>" +
                     "<td>" +
-                    esc(fmtDate(c.lastLoginAt)) +
+                    esc(fmtDate(c.createdAt)) +
                     "</td>" +
                     '<td class="actions"><button class="btn btn-ghost btn-sm" data-act="view-customer" data-id="' +
                     esc(c.id) +
-                    '">Purchases</button></td></tr>',
-                )
+                    '">Purchases</button></td></tr>'
+                  );
+                })
                 .join("")
             : '<tr><td colspan="6" class="muted" style="text-align:center;padding:34px">No customer accounts yet. Sign-ups from the site appear here.</td></tr>';
 
@@ -2903,7 +3428,7 @@
                 " registered customer account(s). Sign-ups from the site are listed here.",
               '<button class="btn btn-ghost" data-act="export-customer-accounts-csv">Download accounts (CSV)</button>',
             ) +
-            '<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Sign-in</th><th>Joined</th><th>Last login</th><th></th></tr></thead><tbody>' +
+            '<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Sign-in</th><th>Active pass</th><th>Joined</th><th></th></tr></thead><tbody>' +
             body +
             "</tbody></table></div>"
           );
@@ -3099,6 +3624,7 @@
             clientId: "",
             allowedEmails: "",
           };
+          const adminUsers = state.settings.adminUsers || [];
           return (
             pageHead(
               "Security",
@@ -3111,118 +3637,715 @@
               label: "Current password",
               type: "password",
               req: true,
-              full: true,
             }) +
             fld({
               name: "next",
               label: "New password",
               type: "password",
               req: true,
-              full: true,
-              hint: "At least 6 characters. Takes effect immediately.",
-            }) +
-            fld({
-              name: "confirm",
-              label: "Confirm new password",
-              type: "password",
-              req: true,
-              full: true,
+              hint: "At least 6 characters.",
             }) +
             '</div><div class="form-actions left"><button class="btn btn-primary" type="submit">Change password</button></div></form>' +
-            '<form class="card" data-form="settings"><h2>Google sign-in</h2>' +
-            '<div class="callout callout--blue">Paste your <b>OAuth Client ID</b> from Google Cloud Console (Credentials → OAuth client ID → Web application). Add your site origin, e.g. <code>http://localhost:3000</code> and your live domain, to the authorised JavaScript origins. The server must expose <code>POST /api/auth/google</code> to verify the ID token before a session token is issued.</div>' +
-            '<div class="form">' +
+            '<form class="card" data-form="settings"><h2>Google sign-in (admin)</h2><div class="form">' +
             fld({
               name: "google.clientId",
               label: "Google OAuth Client ID",
               value: g.clientId,
-              ph: "1234567890-abc.apps.googleusercontent.com",
               full: true,
+              hint: "From Google Cloud Console. Enables Google sign-in for admin and customer.",
             }) +
             fld({
               name: "google.allowedEmails",
               label: "Allowed admin emails (one per line)",
               type: "textarea",
-              rows: 3,
+              rows: 4,
               value: g.allowedEmails,
               full: true,
-              hint: "Only these Google accounts may sign in to the admin panel. Leave blank to let the server decide.",
+              hint: "Leave blank to allow any verified Google email to sign in as admin.",
             }) +
-            '</div><div class="form-actions left"><button class="btn btn-primary" type="submit">Save Google settings</button></div></form>' +
-            '<div class="card"><h2>Session</h2>' +
-            '<p class="muted tiny">You are signed in with a browser token stored locally. Signing out clears it from this device.</p>' +
-            '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">' +
-            '<button class="btn btn-ghost" data-act="logout">Sign out of this device</button>' +
-            "</div></div>"
+            '</div><div class="form-actions left"><button class="btn btn-primary" type="submit">Save</button></div></form>' +
+            (adminUsers.length
+              ? '<div class="card"><h2>Admin users</h2>' +
+                '<div class="table-wrap"><table class="table" style="min-width:0"><thead><tr><th>Name</th><th>Email</th><th>Created</th></tr></thead><tbody>' +
+                adminUsers
+                  .map(
+                    (u) =>
+                      "<tr><td>" +
+                      esc(u.name || "—") +
+                      "</td><td>" +
+                      esc(u.email || "—") +
+                      "</td><td>" +
+                      esc(fmtDate(u.createdAt)) +
+                      "</td></tr>",
+                  )
+                  .join("") +
+                "</tbody></table></div></div>"
+              : "")
           );
         }
 
-        /* ============ INVOICE ============ */
-        function invoiceBody(o) {
-          const s = state.settings || DEFAULT_SETTINGS;
-          const c = o.customer || {};
-          const number = o.orderId || o.id || "—";
-          const date = fmtDate(o.paidAt || o.createdAt);
-          const orig = Number(o.originalPrice) || 0;
-          const disc = Number(o.discount) || 0;
-          const total = Number(o.finalAmount) || 0;
-          const isFree = !(total > 0);
-          const statusLabel = isFree
-            ? "Free download"
-            : o.status === "paid"
-              ? "Paid"
-              : o.status === "failed"
-                ? "Failed"
-                : "Pending";
+        /* ============================================================
+           PASSES & SUBSCRIPTIONS VIEW
+           Read-only list of active pass holders + manual grant/revoke.
+        ============================================================ */
+        function viewPasses() {
+          const subs = state.subscriptions || [];
+          const plans = passPlansData();
+          const rows = subs.length
+            ? subs
+                .map((s) => {
+                  const days = Math.max(
+                    0,
+                    Math.ceil(
+                      (new Date(s.expiresAt).getTime() - Date.now()) / 864e5,
+                    ),
+                  );
+                  const warn = days <= 7;
+                  return (
+                    "<tr>" +
+                    "<td><b>" +
+                    esc(s.name || s.customerId) +
+                    '</b><div class="muted tiny">' +
+                    esc(s.email || "") +
+                    "</div></td>" +
+                    '<td><span class="badge badge--blue">' +
+                    esc(s.planId) +
+                    "</span></td>" +
+                    "<td>" +
+                    esc(fmtDate(s.startedAt)) +
+                    "</td>" +
+                    "<td>" +
+                    esc(fmtDate(s.expiresAt)) +
+                    ' <span class="badge ' +
+                    (warn ? "badge--amber" : "badge--green") +
+                    '">' +
+                    days +
+                    "d</span></td>" +
+                    '<td class="actions">' +
+                    '<button class="btn btn-ghost btn-sm" data-act="extend-pass" data-id="' +
+                    esc(s.customerId) +
+                    '" data-plan="' +
+                    esc(s.planId) +
+                    '">Extend</button>' +
+                    '<button class="btn btn-ghost btn-sm btn-danger" data-act="revoke-pass" data-id="' +
+                    esc(s.customerId) +
+                    '">Revoke</button>' +
+                    "</td></tr>"
+                  );
+                })
+                .join("")
+            : '<tr><td colspan="5" class="muted" style="text-align:center;padding:34px">No active passes yet.</td></tr>';
 
           return (
-            '<div class="inv">' +
+            pageHead(
+              "Passes & subscriptions",
+              "Everyone with an active All-Exam pass, plus manual grant for offline payments.",
+              '<button class="btn btn-primary" data-act="grant-pass">Grant a pass</button>',
+            ) +
+            '<div class="table-wrap"><table class="table"><thead><tr><th>Customer</th><th>Plan</th><th>Started</th><th>Expires</th><th></th></tr></thead><tbody>' +
+            rows +
+            "</tbody></table></div>" +
+            '<div class="callout" style="margin-top:18px"><b>How it works:</b> a pass is stored on the customer account (<code>customer.pass</code>) and is checked on every download. Granting here works exactly like a purchase — the customer can immediately download any paid pack that is in scope.</div>'
+          );
+        }
+
+        /* ============ LOGIN / RENDER ============ */
+        function renderLogin() {
+          const app = document.getElementById("app");
+          const isSignup = state.loginMode === "signup";
+          app.innerHTML =
+            '<div class="login-wrap"><div class="login">' +
+            '<div class="auth-tabs">' +
+            '<button class="auth-tab' +
+            (!isSignup ? " on" : "") +
+            '" data-act="login-mode" data-mode="signin">Sign in</button>' +
+            '<button class="auth-tab' +
+            (isSignup ? " on" : "") +
+            '" data-act="login-mode" data-mode="signup">Sign up</button>' +
+            "</div>" +
+            "<h1>" +
+            (isSignup ? "Create admin account" : "Admin sign in") +
+            "</h1>" +
+            '<p class="muted" style="margin-top:6px">' +
+            (isSignup
+              ? "Register a new admin to manage this site."
+              : "Enter your password to continue.") +
+            "</p>" +
+            '<form data-form="' +
+            (isSignup ? "signup" : "login") +
+            '">' +
+            (isSignup
+              ? fld({ name: "name", label: "Name", req: true }) +
+                fld({
+                  name: "email",
+                  label: "Email",
+                  type: "email",
+                  req: true,
+                }) +
+                fld({
+                  name: "password",
+                  label: "Password",
+                  type: "password",
+                  req: true,
+                  hint: "At least 6 characters.",
+                })
+              : fld({
+                  name: "password",
+                  label: "Password",
+                  type: "password",
+                  req: true,
+                })) +
+            '<div id="login-err"></div>' +
+            '<button class="btn btn-primary btn-block" type="submit">' +
+            (isSignup ? "Create account" : "Sign in") +
+            "</button></form>" +
+            '<div class="auth-divider">or</div>' +
+            '<div class="g-slot" id="g-slot"></div>' +
+            "</div></div>";
+          mountGoogle();
+        }
+
+        function renderSideNav() {
+          const items = [
+            { id: "dashboard", label: "Dashboard", icon: "grid" },
+            { group: "Content" },
+            { id: "tracks", label: "Tracks & exams", icon: "layers" },
+            { id: "materials", label: "Study material", icon: "book" },
+            { id: "home", label: "Home page", icon: "home" },
+            { group: "Commerce" },
+            { id: "orders", label: "Orders & sales", icon: "receipt" },
+            { id: "coupons", label: "Coupons", icon: "tag" },
+            { id: "passes", label: "Passes & subscriptions", icon: "card" },
+            { id: "customers", label: "Customers", icon: "users" },
+            { group: "Marketing" },
+            { id: "ads", label: "Ads", icon: "chart" },
+            { id: "leads", label: "Leads & sign-ups", icon: "mail" },
+            { group: "System" },
+            { id: "payment", label: "Payment", icon: "card" },
+            { id: "contact", label: "Contact & brand", icon: "info" },
+            { id: "security", label: "Security", icon: "lock" },
+            { id: "backup", label: "Backup & data", icon: "db" },
+          ];
+          return items
+            .map((item) => {
+              if (item.group) return "<h5>" + esc(item.group) + "</h5>";
+              return (
+                '<button class="' +
+                (state.route === item.id ? "on" : "") +
+                '" data-nav="' +
+                item.id +
+                '">' +
+                icon(item.icon, 16) +
+                " " +
+                esc(item.label) +
+                "</button>"
+              );
+            })
+            .join("");
+        }
+
+        function renderView() {
+          switch (state.route) {
+            case "dashboard":
+              return viewDashboard();
+            case "tracks":
+              return viewTracks();
+            case "materials":
+              return viewMaterials();
+            case "home":
+              return viewHomePage();
+            case "contact":
+              return viewContact();
+            case "payment":
+              return viewPayment();
+            case "coupons":
+              return viewCoupons();
+            case "orders":
+              return viewOrders();
+            case "customers":
+              return viewCustomers();
+            case "ads":
+              return viewAds();
+            case "leads":
+              return viewLeads();
+            case "backup":
+              return viewBackup();
+            case "security":
+              return viewSecurity();
+            case "passes":
+              return viewPasses();
+            default:
+              return viewDashboard();
+          }
+        }
+
+        function bindCurrentView() {
+          // Materials filter events
+          if (state.route === "materials") {
+            const q = document.getElementById("mat-q");
+            const t = document.getElementById("mat-track");
+            const p = document.getElementById("mat-price");
+            if (q)
+              q.addEventListener("input", (e) => {
+                state.matQ = e.target.value;
+                refreshMatRows();
+              });
+            if (t)
+              t.addEventListener("change", (e) => {
+                state.matTrack = e.target.value;
+                refreshMatRows();
+              });
+            if (p)
+              p.addEventListener("change", (e) => {
+                state.matPrice = e.target.value;
+                refreshMatRows();
+              });
+          }
+
+          // Backup import
+          const importFile = document.getElementById("import-file");
+          if (importFile) {
+            importFile.addEventListener("change", async (e) => {
+              const file = e.target.files[0];
+              if (!file) return;
+              if (!confirm("Replace all data with this backup?")) return;
+              try {
+                const text = await file.text();
+                const json = JSON.parse(text);
+                await apiSend("POST", "/api/import", json);
+                toast("Imported");
+                await loadState();
+                render();
+              } catch (ex) {
+                toast(ex.message || "Import failed");
+              }
+            });
+          }
+        }
+
+        function render() {
+          if (!auth.get()) {
+            renderLogin();
+            return;
+          }
+          if (!state.settings) return;
+          const app = document.getElementById("app");
+          app.innerHTML =
+            '<div class="topbar">' +
+            '<div class="brand">' +
+            '<span class="brand-mark">' +
+            icon("book", 16) +
+            "</span>" +
+            "<div>" +
+            esc(state.settings.siteName || "PrepShelf") +
+            "<small>Admin panel</small></div>" +
+            "</div>" +
+            '<div class="top-actions">' +
+            '<span class="badge ' +
+            (state.paymentsEnabled ? "badge--green" : "badge--amber") +
+            '">' +
+            (state.paymentsEnabled ? "Payments: live" : "Payments: off") +
+            "</span>" +
+            '<a class="btn btn-ghost btn-sm" href="/" target="_blank">View site ' +
+            icon("external", 15) +
+            "</a>" +
+            '<button class="btn btn-ghost btn-sm" data-act="logout">Sign out</button>' +
+            "</div>" +
+            "</div>" +
+            '<div class="shell">' +
+            '<aside class="side">' +
+            renderSideNav() +
+            "</aside>" +
+            '<main class="main" id="main-content">' +
+            renderView() +
+            "</main>" +
+            "</div>";
+          bindCurrentView();
+        }
+
+        /* ============ MODALS ============ */
+        function openModal(html) {
+          const dialog = document.getElementById("modal");
+          dialog.innerHTML = html;
+          if (typeof dialog.showModal === "function") dialog.showModal();
+          else dialog.setAttribute("open", "");
+        }
+        function closeModal() {
+          const dialog = document.getElementById("modal");
+          if (typeof dialog.close === "function") dialog.close();
+          else dialog.removeAttribute("open");
+          dialog.innerHTML = "";
+        }
+
+        function newMaterial() {
+          return {
+            id: "",
+            title: "",
+            exam: state.exams[0] ? state.exams[0].id : "",
+            type: MATERIAL_TYPES[0],
+            language: LANGUAGES[0],
+            pages: 0,
+            price: 0,
+            mrp: 0,
+            featured: false,
+            description: "",
+            includes: "",
+            thumbnailUrl: "",
+            fileUrl: "",
+            privateFileUrl: "",
+            buyUrl: "",
+            status: "published",
+          };
+        }
+
+        function openMaterialModal(m) {
+          const isNew = !m.id;
+          const examOpts = state.exams.map((e) => ({
+            value: e.id,
+            label: e.name,
+          }));
+          openModal(
+            '<form class="modal-form" data-form="material">' +
+              "<h2>" +
+              (isNew ? "Add material" : "Edit material") +
+              "</h2>" +
+              fld({
+                name: "title",
+                label: "Title",
+                value: m.title,
+                req: true,
+                full: true,
+              }) +
+              fld({
+                name: "id",
+                label: "Slug",
+                value: m.id,
+                hint: "Leave blank to auto-generate.",
+              }) +
+              fld({
+                name: "exam",
+                label: "Track",
+                type: "select",
+                value: m.exam,
+                opts: examOpts,
+              }) +
+              fld({
+                name: "type",
+                label: "Type",
+                type: "select",
+                value: m.type,
+                opts: MATERIAL_TYPES,
+              }) +
+              fld({
+                name: "language",
+                label: "Language",
+                type: "select",
+                value: m.language,
+                opts: LANGUAGES,
+              }) +
+              fld({
+                name: "pages",
+                label: "Pages",
+                type: "number",
+                value: m.pages || 0,
+              }) +
+              fld({
+                name: "price",
+                label: "Price (₹)",
+                type: "number",
+                value: m.price || 0,
+                hint: "0 = free.",
+              }) +
+              fld({
+                name: "mrp",
+                label: "MRP (₹)",
+                type: "number",
+                value: m.mrp || 0,
+              }) +
+              fld({
+                name: "description",
+                label: "Description",
+                type: "textarea",
+                value: m.description || "",
+                full: true,
+              }) +
+              fld({
+                name: "includes",
+                label: "Includes (one per line)",
+                type: "textarea",
+                value: m.includes || "",
+                full: true,
+              }) +
+              '<div class="field full"><label>Thumbnail image</label>' +
+              '<label class="btn btn-ghost" style="cursor:pointer;justify-content:flex-start"><input type="file" id="material-thumb-upload" accept="image/*" data-scope="public" hidden> Choose image…</label>' +
+              '<small class="hint" id="material-thumb-name">' +
+              esc(m.thumbnailUrl || "No image yet") +
+              "</small></div>" +
+              '<input type="hidden" name="thumbnailUrl" value="' +
+              esc(m.thumbnailUrl || "") +
+              '" id="material-thumb-url">' +
+              '<div class="field full"><label>Private PDF file</label>' +
+              '<label class="btn btn-ghost" style="cursor:pointer;justify-content:flex-start"><input type="file" id="material-pdf-upload" accept=".pdf" data-scope="private" hidden> Choose PDF…</label>' +
+              '<small class="hint" id="material-pdf-name">' +
+              esc(m.privateFileUrl || "No PDF yet") +
+              "</small></div>" +
+              '<input type="hidden" name="privateFileUrl" value="' +
+              esc(m.privateFileUrl || "") +
+              '" id="material-pdf-url">' +
+              fld({
+                name: "buyUrl",
+                label: "External buy URL (optional)",
+                value: m.buyUrl,
+                full: true,
+                hint: "Leave blank to use the built-in checkout.",
+              }) +
+              fld({
+                name: "status",
+                label: "Status",
+                type: "select",
+                value: m.status || "published",
+                opts: [
+                  { value: "published", label: "Published" },
+                  { value: "draft", label: "Draft" },
+                  { value: "scheduled", label: "Scheduled" },
+                ],
+              }) +
+              fld({
+                name: "featured",
+                label: "Featured on home page",
+                type: "checkbox",
+                value: m.featured,
+              }) +
+              '<div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>' +
+              "</form>",
+          );
+          document
+            .querySelector("[data-close-modal]")
+            .addEventListener("click", closeModal);
+          wireUploader("#material-thumb-upload", "image", (url) => {
+            document.getElementById("material-thumb-url").value = url;
+            document.getElementById("material-thumb-name").textContent = url;
+          });
+          wireUploader("#material-pdf-upload", "pdf", (url) => {
+            document.getElementById("material-pdf-url").value = url;
+            document.getElementById("material-pdf-name").textContent = url;
+          });
+        }
+
+        function newTrack() {
+          return {
+            id: "",
+            name: "",
+            short: "",
+            hue: 220,
+            group: GOV_GROUP,
+            status: "live",
+            blurb: "",
+            order: state.exams.length + 1,
+            link: "",
+          };
+        }
+
+        function openTrackModal(t) {
+          const isNew = !t.id;
+          openModal(
+            '<form class="modal-form" data-form="track">' +
+              "<h2>" +
+              (isNew ? "Add track" : "Edit track") +
+              "</h2>" +
+              fld({ name: "name", label: "Name", value: t.name, req: true }) +
+              fld({
+                name: "id",
+                label: "ID",
+                value: t.id,
+                hint: "Leave blank to auto-generate.",
+              }) +
+              fld({
+                name: "short",
+                label: "Short code",
+                value: t.short,
+                hint: "2–5 letters.",
+              }) +
+              fld({
+                name: "group",
+                label: "Category",
+                value: t.group,
+              }) +
+              fld({
+                name: "hue",
+                label: "Colour hue (0–360)",
+                type: "number",
+                value: t.hue || 220,
+              }) +
+              fld({
+                name: "order",
+                label: "Sort order",
+                type: "number",
+                value: t.order || 0,
+              }) +
+              fld({
+                name: "status",
+                label: "Status",
+                type: "select",
+                value: t.status,
+                opts: [
+                  { value: "live", label: "Live" },
+                  { value: "soon", label: "Coming soon" },
+                ],
+              }) +
+              fld({
+                name: "blurb",
+                label: "Blurb",
+                value: t.blurb,
+                full: true,
+              }) +
+              fld({
+                name: "link",
+                label: "Custom link (optional)",
+                value: t.link,
+                full: true,
+              }) +
+              '<div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>' +
+              "</form>",
+          );
+          document
+            .querySelector("[data-close-modal]")
+            .addEventListener("click", closeModal);
+        }
+
+        function newCoupon() {
+          return {
+            id: "",
+            code: "",
+            type: "percent",
+            value: 10,
+            maxDiscount: 200,
+            minOrder: 99,
+            uses: 0,
+            maxUses: 1000,
+            expiresAt: "",
+            active: true,
+          };
+        }
+
+        function openCouponModal(c) {
+          const isNew = !c.id;
+          openModal(
+            '<form class="modal-form" data-form="coupon">' +
+              "<h2>" +
+              (isNew ? "New coupon" : "Edit coupon") +
+              "</h2>" +
+              fld({
+                name: "code",
+                label: "Code",
+                value: c.code,
+                req: true,
+              }) +
+              fld({
+                name: "type",
+                label: "Type",
+                type: "select",
+                value: c.type,
+                opts: [
+                  { value: "percent", label: "Percent" },
+                  { value: "flat", label: "Flat" },
+                ],
+              }) +
+              fld({
+                name: "value",
+                label: "Value",
+                type: "number",
+                value: c.value,
+              }) +
+              fld({
+                name: "maxDiscount",
+                label: "Max discount (₹)",
+                type: "number",
+                value: c.maxDiscount,
+              }) +
+              fld({
+                name: "minOrder",
+                label: "Min order (₹)",
+                type: "number",
+                value: c.minOrder,
+              }) +
+              fld({
+                name: "maxUses",
+                label: "Max uses",
+                type: "number",
+                value: c.maxUses,
+              }) +
+              fld({
+                name: "expiresAt",
+                label: "Expires at",
+                type: "datetime-local",
+                value: toLocalDT(c.expiresAt),
+              }) +
+              fld({
+                name: "active",
+                label: "Active",
+                type: "checkbox",
+                value: c.active,
+              }) +
+              '<div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>' +
+              "</form>",
+          );
+          document
+            .querySelector("[data-close-modal]")
+            .addEventListener("click", closeModal);
+        }
+
+        function openInvoiceModal(order) {
+          const c = order.customer || {};
+          const isFree = order.status === "free" || !(order.finalAmount > 0);
+          const total = Number(order.finalAmount) || 0;
+          const orig = Number(order.originalPrice) || 0;
+          const disc = Number(order.discount) || 0;
+          const isPass = order.kind === "pass";
+          const itemTitle = isPass
+            ? esc((order.planName || order.planId || "Pass") + " pass") +
+              (order.durationDays ? " (" + order.durationDays + " days)" : "")
+            : esc(order.materialTitle || order.materialId || "Study material");
+          const dateStr = fmtDate(order.paidAt || order.createdAt);
+          const siteName =
+            (state.settings && state.settings.siteName) || "PrepShelf";
+          const html =
+            '<div class="inv-wrap"><div class="inv">' +
             '<div class="inv-head">' +
-            '<div><div class="inv-kind">Invoice</div><h2>' +
-            esc(s.siteName || "PrepShelf") +
-            "</h2>" +
-            (s.email
-              ? '<div class="muted tiny">' + esc(s.email) + "</div>"
-              : "") +
-            (s.whatsapp
-              ? '<div class="muted tiny">WhatsApp: ' +
-                esc(s.whatsapp) +
-                "</div>"
-              : "") +
-            "</div>" +
+            "<div><h2>" +
+            esc(siteName) +
+            '</h2><div class="inv-kind">' +
+            (isPass ? "Pass purchase" : "Study material") +
+            "</div></div>" +
             '<div class="inv-meta">' +
-            "Invoice no: <b>" +
-            esc(number) +
-            "</b><br>" +
-            "Date: <b>" +
-            esc(date) +
-            "</b><br>" +
-            "Status: <b>" +
-            esc(statusLabel) +
-            "</b>" +
-            "</div>" +
-            "</div>" +
+            "Invoice: <b>" +
+            esc(order.orderId || order.id) +
+            "</b><br>Date: <b>" +
+            esc(dateStr) +
+            "</b><br>Status: <b>" +
+            (isFree ? "Free download" : order.status || "—") +
+            "</b></div></div>" +
             '<div class="inv-grid">' +
-            "<div><h4>Billed to</h4><div><b>" +
+            "<div><h4>Billed to</h4><b>" +
             esc(c.name || "—") +
-            "</b></div>" +
-            (c.email ? "<div>" + esc(c.email) + "</div>" : "") +
-            (c.phone ? "<div>" + esc(c.phone) + "</div>" : "") +
-            "</div>" +
-            "<div><h4>Payment</h4>" +
-            "<div>Method: <b>" +
+            "</b><div>" +
+            esc(c.email || "") +
+            "</div><div>" +
+            esc(c.phone || "") +
+            "</div></div>" +
+            "<div><h4>Payment</h4>Method: <b>" +
             (isFree ? "No payment required" : "Razorpay") +
-            "</b></div>" +
-            (o.paymentId
-              ? "<div>Payment ID: <b>" + esc(o.paymentId) + "</b></div>"
+            "</b>" +
+            (order.paymentId
+              ? "<div>Payment ID: <b>" + esc(order.paymentId) + "</b></div>"
               : "") +
-            (o.couponCode
-              ? "<div>Coupon: <b>" + esc(o.couponCode) + "</b></div>"
+            (order.couponCode
+              ? "<div>Coupon: <b>" + esc(order.couponCode) + "</b></div>"
               : "") +
-            "</div>" +
-            "</div>" +
-            '<table class="inv-table"><thead><tr><th>Description</th><th>Qty</th><th>Amount</th></tr></thead><tbody><tr><td>' +
-            esc(o.materialTitle || o.materialId || "Digital study material") +
+            "</div></div>" +
+            '<table class="inv-table"><thead><tr><th>Description</th><th>Qty</th><th>Amount</th></tr></thead><tbody>' +
+            "<tr><td>" +
+            itemTitle +
             "</td><td>1</td><td>" +
             (isFree ? "Free" : fmtINR(orig || total)) +
             "</td></tr></tbody></table>" +
@@ -3237,1393 +4360,731 @@
               : "") +
             '<div class="total"><span>Total</span><span>' +
             (isFree ? "Free" : fmtINR(total)) +
-            "</span></div>" +
+            "</span></div></div>" +
+            '<div class="inv-foot">Thank you. Computer-generated invoice — no signature required.</div>' +
             "</div>" +
-            '<div class="inv-foot">Thank you for your purchase. This is a computer-generated invoice and needs no signature.<br>' +
-            esc(s.siteName || "PrepShelf") +
-            (s.tagline ? " — " + esc(s.tagline) : "") +
-            "</div></div>"
-          );
+            '<div class="inv-actions"><button class="btn btn-ghost" data-close-modal>Close</button><button class="btn btn-primary" data-print-invoice>' +
+            icon("print", 15) +
+            " Print</button></div></div>";
+          openModal(html);
+          document
+            .querySelector("[data-close-modal]")
+            .addEventListener("click", closeModal);
+          document
+            .querySelector("[data-print-invoice]")
+            .addEventListener("click", () => window.print());
         }
 
-        function invoiceDoc(o) {
-          const number = o.orderId || o.id || "invoice";
-          const css =
-            "*{box-sizing:border-box}body{margin:0;padding:32px;background:#fff;color:#16233b;font:13px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}" +
-            ".inv{max-width:720px;margin:0 auto;border:1px solid #e4e8ee;border-radius:12px;padding:26px}" +
-            ".inv-head{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;border-bottom:1px solid #e4e8ee;padding-bottom:16px;margin-bottom:18px}" +
-            ".inv-head h2{font-size:18px;margin:0 0 2px}" +
-            ".inv-kind{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#5a667a;font-weight:600}" +
-            ".inv-meta{text-align:right;font-size:12px;color:#5a667a;line-height:1.7}" +
-            ".inv-meta b{color:#16233b}" +
-            ".inv-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}" +
-            ".inv-grid h4{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#5a667a;font-weight:600;margin:0 0 6px}" +
-            ".inv-table{width:100%;border-collapse:collapse;margin-bottom:14px}" +
-            ".inv-table th,.inv-table td{padding:10px;border-bottom:1px solid #e4e8ee;text-align:left;font-size:13px}" +
-            ".inv-table th{background:#f6f7f9;font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:#5a667a}" +
-            ".inv-table th:last-child,.inv-table td:last-child{text-align:right}" +
-            ".inv-sum{margin-left:auto;width:280px}" +
-            ".inv-sum div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px}" +
-            ".inv-sum div.total{border-top:2px solid #16233b;margin-top:6px;padding-top:10px;font-weight:700;font-size:15px}" +
-            ".inv-foot{margin-top:22px;border-top:1px solid #e4e8ee;padding-top:14px;font-size:11px;color:#5a667a;text-align:center}" +
-            "@media print{body{padding:0}.inv{border:0}}";
-          return (
-            '<!doctype html><html><head><meta charset="utf-8"><title>Invoice ' +
-            esc(number) +
-            "</title><style>" +
-            css +
-            "</style></head><body>" +
-            invoiceBody(o) +
-            "</body></html>"
-          );
+        /* ============ CSVs ============ */
+        function csvEscape(v) {
+          const s = String(v == null ? "" : v);
+          return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }
+        function csv(rows) {
+          return rows.map((r) => r.map(csvEscape).join(",")).join("\n");
         }
 
-        /* ============ ROUTER ============ */
-        const ROUTES = {
-          dashboard: viewDashboard,
-          tracks: viewTracks,
-          materials: viewMaterials,
-          home: viewHomePage,
-          contact: viewContact,
-          ads: viewAds,
-          payment: viewPayment,
-          coupons: viewCoupons,
-          orders: viewOrders,
-          customers: viewCustomers,
-          leads: viewLeads,
-          backup: viewBackup,
-          security: viewSecurity,
-        };
-        const NAV = [
-          { group: "Overview", items: [["dashboard", "Dashboard", "grid"]] },
-          {
-            group: "Content",
-            items: [
-              ["home", "Home page", "home"],
-              ["tracks", "Tracks & exams", "layers"],
-              ["materials", "Study material", "book"],
-            ],
-          },
-          {
-            group: "Commerce",
-            items: [
-              ["payment", "Payment (Razorpay)", "card"],
-              ["coupons", "Coupons", "tag"],
-              ["contact", "Contact & brand", "mail"],
-              ["ads", "Ads", "mail"],
-            ],
-          },
-          {
-            group: "People",
-            items: [
-              ["orders", "Orders & sales", "card"],
-              ["customers", "Customers", "users"],
-              ["leads", "Sign-ups", "users"],
-            ],
-          },
-          {
-            group: "System",
-            items: [
-              ["backup", "Backup & data", "db"],
-              ["security", "Security", "lock"],
-            ],
-          },
-        ];
-        function sideHtml() {
-          const cur = state.route;
-          return NAV.map(
-            (g) =>
-              "<h5>" +
-              esc(g.group) +
-              "</h5>" +
-              g.items
-                .map(
-                  (i) =>
-                    '<button type="button" data-nav="' +
-                    i[0] +
-                    '" class="' +
-                    (cur === i[0] ? "on" : "") +
-                    '">' +
-                    icon(i[2], 17) +
-                    esc(i[1]) +
-                    "</button>",
-                )
-                .join(""),
-          ).join("");
-        }
-
-        function loginHtml() {
-          const up = state.loginMode === "signup";
-
-          const signIn =
-            '<div id="auth-signin"' +
-            (up ? " hidden" : "") +
-            ">" +
-            "<h1>Admin sign in</h1>" +
-            '<p class="muted" style="margin-top:6px">Manage every part of PrepShelf from one panel.</p>' +
-            '<form data-form="login" id="login-form" novalidate>' +
-            '<div class="field"><label for="pw">Password</label>' +
-            '<input class="input" id="pw" name="password" type="password" required autofocus></div>' +
-            '<p class="login-err" id="login-error" hidden></p>' +
-            '<button class="btn btn-primary btn-block" type="submit" id="login-btn">Sign in</button>' +
-            "</form>" +
-            '<div class="auth-divider">or</div>' +
-            '<div class="g-slot" id="g-slot"></div>' +
-            '<div class="login-links"><a href="/">← Back to the site</a></div>' +
-            '<p class="muted tiny" style="margin-top:14px">Default password is <b>admin123</b>.</p>' +
-            "</div>";
-
-          const signUp =
-            '<div id="auth-signup"' +
-            (up ? "" : " hidden") +
-            ">" +
-            "<h1>Create admin account</h1>" +
-            '<p class="muted" style="margin-top:6px">Register a new owner account for this panel.</p>' +
-            '<div class="callout" style="margin-top:16px;font-size:.86rem"><b>Note:</b> the server must support <code>POST /api/auth/signup</code>. Until then, use the password sign-in on the left.</div>' +
-            '<form data-form="signup" id="signup-form" novalidate>' +
-            '<div class="field" style="margin-top:18px"><label for="su-name">Full name</label>' +
-            '<input class="input" id="su-name" name="name" autocomplete="name" required></div>' +
-            '<div class="field"><label for="su-email">Email</label>' +
-            '<input class="input" id="su-email" name="email" type="email" autocomplete="email" required></div>' +
-            '<div class="field"><label for="su-pw">Password</label>' +
-            '<input class="input" id="su-pw" name="password" type="password" autocomplete="new-password" required></div>' +
-            '<div class="field"><label for="su-pw2">Confirm password</label>' +
-            '<input class="input" id="su-pw2" name="confirm" type="password" autocomplete="new-password" required></div>' +
-            '<p class="login-err" id="signup-error" hidden></p>' +
-            '<button class="btn btn-primary btn-block" type="submit">Create account</button>' +
-            "</form>" +
-            '<div class="auth-divider">or</div>' +
-            '<div class="g-slot" id="g-slot"></div>' +
-            '<div class="login-links"><a href="/">← Back to the site</a></div>' +
-            "</div>";
-
-          return (
-            '<div class="login-wrap"><div class="login">' +
-            '<div class="auth-tabs">' +
-            '<button type="button" class="auth-tab' +
-            (up ? "" : " on") +
-            '" data-act="auth-mode" data-mode="signin">Sign in</button>' +
-            '<button type="button" class="auth-tab' +
-            (up ? " on" : "") +
-            '" data-act="auth-mode" data-mode="signup">Sign up</button>' +
-            "</div>" +
-            signIn +
-            signUp +
-            "</div></div>"
-          );
-        }
-
-        function setLoginError(msg) {
-          const el = document.getElementById("login-error");
-          if (!el) return;
-          if (msg) {
-            el.textContent = msg;
-            el.hidden = false;
-          } else {
-            el.textContent = "";
-            el.hidden = true;
-          }
-        }
-        function setSignupError(msg) {
-          const el = document.getElementById("signup-error");
-          if (!el) return;
-          if (msg) {
-            el.textContent = msg;
-            el.hidden = false;
-          } else {
-            el.textContent = "";
-            el.hidden = true;
-          }
-        }
-
-        function render() {
-          const app = document.getElementById("app");
-          if (!app) return;
-          if (!auth.get()) {
-            app.innerHTML = loginHtml();
-            mountGoogle();
-            return;
-          }
-          const view = ROUTES[state.route] || viewDashboard;
-          const s = state.settings || DEFAULT_SETTINGS;
-          app.innerHTML =
-            '<header class="topbar"><div class="brand"><span class="brand-mark">' +
-            icon("book", 16) +
-            "</span>" +
-            "<span>" +
-            esc(s.siteName || "PrepShelf") +
-            "<small>Admin panel</small></span></div>" +
-            '<div class="top-actions">' +
-            '<a class="btn btn-ghost btn-sm" href="/" target="_blank">Site ' +
-            icon("external", 14) +
-            "</a>" +
-            '<a class="btn btn-ghost btn-sm" href="/Study_material.html" target="_blank">Material ' +
-            icon("external", 14) +
-            "</a>" +
-            '<button class="btn btn-ghost btn-sm" data-act="logout">Sign out</button>' +
-            "</div></header>" +
-            '<div class="shell"><aside class="side">' +
-            sideHtml() +
-            '</aside><main class="main">' +
-            view() +
-            "</main></div>";
-        }
-
-        /* ============ MODALS ============ */
-        function getModal() {
-          return document.getElementById("modal");
-        }
-        function closeModal() {
-          const m = getModal();
-          if (m && m.open) m.close();
-          if (m) m.innerHTML = "";
-        }
-
-        function openInvoice(id) {
-          const m = getModal();
-          const o = orderById(id);
-          if (!m) return;
-          if (!o) return toast("Order not found");
-          m.innerHTML =
-            '<div class="inv-wrap">' +
-            invoiceBody(o) +
-            '<div class="inv-actions">' +
-            '<button type="button" class="btn btn-ghost" data-act="close-modal">Close</button>' +
-            '<button type="button" class="btn btn-ghost" data-act="download-invoice" data-id="' +
-            esc(id) +
-            '">Download HTML</button>' +
-            '<button type="button" class="btn btn-primary" data-act="print-invoice" data-id="' +
-            esc(id) +
-            '">Print / Save PDF</button>' +
-            "</div></div>";
-          m.showModal();
-        }
-
-        function openMaterial(id) {
-          const m = getModal();
-          if (!m) return;
-          const found = id
-            ? state.materials.filter((x) => x.id === id)[0]
-            : null;
-          const v = found || {
-            title: "",
-            exam: state.exams[0] ? state.exams[0].id : "",
-            type: MATERIAL_TYPES[0],
-            language: "English",
-            pages: "",
-            price: 0,
-            mrp: "",
-            featured: false,
-            description: "",
-            includes: "",
-            fileUrl: "",
-            thumbnailUrl: "",
-            status: "published",
-            publishAt: "",
-            expiresAt: "",
-          };
-          const statusOpts = [
-            { value: "published", label: "Published — visible now" },
-            { value: "draft", label: "Draft — hidden" },
-            { value: "scheduled", label: "Scheduled — auto-publish later" },
-          ];
-          m.innerHTML =
-            '<form class="modal-form" data-form="material-save" data-id="' +
-            esc(id || "") +
-            '">' +
-            "<h2>" +
-            (id ? "Edit material" : "Add book / material") +
-            "</h2>" +
-            fld({
-              name: "title",
-              label: "Title",
-              value: v.title,
-              req: true,
-              full: true,
-            }) +
-            fld({
-              name: "exam",
-              label: "Track",
-              type: "select",
-              value: v.exam,
-              opts: state.exams.map((e) => ({ value: e.id, label: e.name })),
-              req: true,
-            }) +
-            fld({
-              name: "type",
-              label: "Type",
-              type: "select",
-              value: v.type,
-              opts: MATERIAL_TYPES,
-            }) +
-            fld({
-              name: "language",
-              label: "Language",
-              type: "select",
-              value: v.language,
-              opts: LANGUAGES,
-            }) +
-            fld({
-              name: "pages",
-              label: "Pages",
-              type: "number",
-              value: v.pages,
-            }) +
-            fld({
-              name: "price",
-              label: "Price (Rs) — 0 = Free",
-              type: "number",
-              value: v.price,
-            }) +
-            fld({
-              name: "mrp",
-              label: "Original price (Rs)",
-              type: "number",
-              value: v.mrp,
-            }) +
-            '<div class="field full"><label>Cover thumbnail (optional)</label>' +
-            '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
-            '<input class="input" name="thumbnailUrl" id="m-thumb" value="' +
-            esc(v.thumbnailUrl) +
-            '" placeholder="/uploads/... or https://..." style="flex:1;min-width:200px">' +
-            '<label class="btn btn-ghost btn-sm" style="cursor:pointer;white-space:nowrap">Upload image<input type="file" id="thumb-file" accept="image/*" data-scope="public" hidden></label>' +
-            "</div>" +
-            '<div id="thumb-preview" style="margin-top:8px">' +
-            (v.thumbnailUrl
-              ? '<img src="' +
-                esc(v.thumbnailUrl) +
-                '" style="max-width:160px;max-height:120px;border-radius:8px;border:1px solid var(--line)">'
-              : "") +
-            "</div></div>" +
-            '<div class="field full"><label>Digital product (PDF file)</label>' +
-            '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
-            '<input class="input" name="fileUrl" id="m-file" value="' +
-            esc(v.fileUrl || v.privateFileUrl || "") +
-            '" placeholder="/uploads/... or https://..." style="flex:1;min-width:200px">' +
-            '<label class="btn btn-ghost btn-sm" style="cursor:pointer;white-space:nowrap">Upload PDF<input type="file" id="pdf-file" accept="application/pdf" data-scope="private" hidden></label>' +
-            "</div>" +
-            '<small class="hint">If the material is paid, this file is delivered only after successful payment. If free, the user gets it right away.</small>' +
-            "</div>" +
-            '<h3 style="grid-column:1/-1;margin:14px 0 4px">Publishing & scheduling</h3>' +
-            fld({
-              name: "status",
-              label: "Status",
-              type: "select",
-              value: v.status,
-              opts: statusOpts,
-            }) +
-            fld({
-              name: "publishAt",
-              label: "Publish at (optional)",
-              type: "datetime-local",
-              value: v.publishAt ? toLocalDT(v.publishAt) : "",
-            }) +
-            fld({
-              name: "expiresAt",
-              label: "Expire at (optional)",
-              type: "datetime-local",
-              value: v.expiresAt ? toLocalDT(v.expiresAt) : "",
-            }) +
-            fld({
-              name: "description",
-              label: "Description",
-              type: "textarea",
-              rows: 4,
-              value: v.description,
-              full: true,
-              req: true,
-            }) +
-            fld({
-              name: "includes",
-              label: "What is inside (one per line)",
-              type: "textarea",
-              rows: 4,
-              value: v.includes,
-              full: true,
-            }) +
-            fld({
-              name: "featured",
-              label: "Show in Popular study material",
-              type: "checkbox",
-              value: v.featured,
-              full: true,
-            }) +
-            '<div class="form-actions"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button>' +
-            '<button type="submit" class="btn btn-primary">' +
-            (id ? "Save changes" : "Add material") +
-            "</button></div></form>";
-          m.showModal();
-          wireUploader("#thumb-file", "image", function (url) {
-            document.getElementById("m-thumb").value = url;
-            document.getElementById("thumb-preview").innerHTML =
-              '<img src="' +
-              url +
-              '" style="max-width:160px;max-height:120px;border-radius:8px;border:1px solid var(--line)">';
-          });
-          wireUploader("#pdf-file", "pdf", function (url) {
-            document.getElementById("m-file").value = url;
-          });
-        }
-
-        function openTrack(id) {
-          const m = getModal();
-          if (!m) return;
-          const found = id ? state.exams.filter((x) => x.id === id)[0] : null;
-          const v = found || {
-            name: "",
-            short: "",
-            group: GOV_GROUP,
-            status: "live",
-            blurb: "",
-            link: "",
-            hue: 220,
-            order: state.exams.length + 1,
-          };
-          m.innerHTML =
-            '<form class="modal-form" data-form="track-save" data-id="' +
-            esc(id || "") +
-            '">' +
-            "<h2>" +
-            (id ? "Edit track" : "Add track") +
-            "</h2>" +
-            fld({ name: "name", label: "Name", value: v.name, req: true }) +
-            fld({
-              name: "short",
-              label: "Short code",
-              value: v.short,
-              req: true,
-              hint: "2–5 letters shown on book covers.",
-            }) +
-            fld({
-              name: "group",
-              label: "Category",
-              value: v.group,
-              req: true,
-            }) +
-            fld({
-              name: "status",
-              label: "Status",
-              type: "select",
-              value: v.status,
-              opts: [
-                { value: "live", label: "Live" },
-                { value: "soon", label: "Coming soon" },
-              ],
-            }) +
-            fld({
-              name: "blurb",
-              label: "One-line description",
-              value: v.blurb,
-              full: true,
-            }) +
-            fld({
-              name: "link",
-              label: "Custom link (optional)",
-              value: v.link,
-              full: true,
-              hint: "Leave blank to send visitors to the filtered material list.",
-            }) +
-            fld({
-              name: "hue",
-              label: "Colour (0-360)",
-              type: "number",
-              value: v.hue,
-            }) +
-            fld({
-              name: "order",
-              label: "Sort order",
-              type: "number",
-              value: v.order,
-            }) +
-            '<div class="form-actions"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button>' +
-            '<button type="submit" class="btn btn-primary">' +
-            (id ? "Save changes" : "Add track") +
-            "</button></div></form>";
-          m.showModal();
-        }
-
-        function openCoupon(id) {
-          const m = getModal();
-          if (!m) return;
-          const found = id
-            ? (state.coupons || []).filter((x) => x.id === id)[0]
-            : null;
-          const v = found || {
-            code: "",
-            type: "percent",
-            value: 10,
-            maxDiscount: 200,
-            minOrder: 99,
-            maxUses: 1000,
-            expiresAt: "",
-            active: true,
-          };
-          const typeOpts = [
-            { value: "percent", label: "Percent off (%)" },
-            { value: "flat", label: "Flat amount off (Rs)" },
-          ];
-          m.innerHTML =
-            '<form class="modal-form" data-form="coupon-save" data-id="' +
-            esc(id || "") +
-            '">' +
-            "<h2>" +
-            (id ? "Edit coupon" : "Add coupon") +
-            "</h2>" +
-            fld({
-              name: "code",
-              label: "Coupon code (letters, numbers, hyphens)",
-              value: v.code,
-              req: true,
-              ph: "WELCOME10",
-              full: true,
-            }) +
-            fld({
-              name: "type",
-              label: "Type",
-              type: "select",
-              value: v.type,
-              opts: typeOpts,
-              req: true,
-            }) +
-            fld({
-              name: "value",
-              label: "Value (% or Rs)",
-              type: "number",
-              value: v.value,
-              req: true,
-            }) +
-            fld({
-              name: "maxDiscount",
-              label: "Maximum discount (Rs) — only for percent",
-              type: "number",
-              value: v.maxDiscount,
-            }) +
-            fld({
-              name: "minOrder",
-              label: "Minimum order (Rs)",
-              type: "number",
-              value: v.minOrder,
-            }) +
-            fld({
-              name: "maxUses",
-              label: "Maximum uses (blank for unlimited)",
-              type: "number",
-              value: v.maxUses,
-            }) +
-            fld({
-              name: "expiresAt",
-              label: "Expires at (optional)",
-              type: "datetime-local",
-              value: v.expiresAt ? toLocalDT(v.expiresAt) : "",
-              full: true,
-            }) +
-            fld({
-              name: "active",
-              label: "Active",
-              type: "checkbox",
-              value: v.active,
-              full: true,
-            }) +
-            '<div class="form-actions"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button>' +
-            '<button type="submit" class="btn btn-primary">' +
-            (id ? "Save changes" : "Add coupon") +
-            "</button></div></form>";
-          m.showModal();
-        }
-
-        /* ============ ACTIONS ============ */
-        const actions = {
-          logout() {
-            setToken("");
-            state.loginMode = "signin";
-            render();
-            toast("Signed out");
-          },
-          "close-modal": closeModal,
-          "auth-mode"(el) {
-            state.loginMode =
-              el.dataset.mode === "signup" ? "signup" : "signin";
-            render();
-          },
-          "google-help"() {
-            toast(
-              "Add a Google Client ID under Security → Google sign-in to enable this button.",
-            );
-          },
-          "new-material": () => openMaterial(null),
-          "edit-material": (el) => openMaterial(el.dataset.id),
-          async "dup-material"(el) {
-            const m = state.materials.filter((x) => x.id === el.dataset.id)[0];
-            if (!m) return;
-            const copy = clone(m);
-            copy.id = "";
-            copy.title = m.title + " (copy)";
-            await apiSend("POST", "/api/materials", copy);
-            await loadState();
-            render();
-            toast("Duplicated");
-          },
-          async "del-material"(el) {
-            if (!confirm("Delete this material?")) return;
-            await apiSend(
-              "DELETE",
-              "/api/materials/" + encodeURIComponent(el.dataset.id),
-            );
-            await loadState();
-            render();
-            toast("Deleted");
-          },
-          async "toggle-featured"(el) {
-            const m = state.materials.filter((x) => x.id === el.dataset.id)[0];
-            if (!m) return;
-            m.featured = !m.featured;
-            await apiSend("POST", "/api/materials", m);
-            refreshMatRows();
-          },
-          "new-track": () => openTrack(null),
-          "edit-track": (el) => openTrack(el.dataset.id),
-          async "del-track"(el) {
-            const n = countFor(el.dataset.id);
-            const msg = n
-              ? "This track still has " +
-                n +
-                " material item(s). They will show a “missing track” badge. Delete anyway?"
-              : "Delete this track?";
-            if (!confirm(msg)) return;
-            await apiSend(
-              "DELETE",
-              "/api/exams/" + encodeURIComponent(el.dataset.id),
-            );
-            await loadState();
-            render();
-            toast("Track deleted");
-          },
-          "new-coupon": () => openCoupon(null),
-          "edit-coupon": (el) => openCoupon(el.dataset.id),
-          async "del-coupon"(el) {
-            if (!confirm("Delete this coupon?")) return;
-            await apiSend(
-              "DELETE",
-              "/api/coupons/" + encodeURIComponent(el.dataset.id),
-            );
-            await loadState();
-            render();
-            toast("Deleted");
-          },
-          "rep-add"(el) {
-            const path = el.dataset.path;
-            const fields = REPEATERS[path] || [];
-            const wrap = el.closest(".rep").querySelector(".rep-rows");
-            wrap.insertAdjacentHTML("beforeend", repRow(fields, null));
-          },
-          "rep-del"(el) {
-            const row = el.closest(".rep-row");
-            const wrap = row.parentElement;
-            if (wrap.children.length <= 1)
-              $$("[data-k]", row).forEach((i) => {
-                i.value = "";
-              });
-            else row.remove();
-          },
-          async "del-lead"(el) {
-            await apiSend(
-              "DELETE",
-              "/api/leads/" + encodeURIComponent(el.dataset.id),
-            );
-            await loadState();
-            render();
-            toast("Removed");
-          },
-          async "clear-leads"() {
-            if (!state.leads.length) return toast("Nothing to delete");
-            if (!confirm("Delete every sign-up?")) return;
-            await apiSend("DELETE", "/api/leads");
-            await loadState();
-            render();
-            toast("All sign-ups deleted");
-          },
-          async "view-customer"(el) {
-            const id = el.dataset.id;
-            const user = (state.customers || []).find((c) => c.id === id);
-            if (!user) return toast("Customer not found");
-            let orders = [];
-            try {
-              orders = await apiGet(
-                "/api/admin/customers/" + encodeURIComponent(id) + "/orders",
+        function exportJson() {
+          apiGet("/api/export")
+            .then((data) => {
+              download(
+                "prepshelf-backup-" + today() + ".json",
+                JSON.stringify(data, null, 2),
+                "application/json",
               );
-            } catch (e) {
-              toast("Could not load purchases");
-            }
-            const rows = orders.length
-              ? orders
-                  .map(
-                    (o) =>
-                      "<tr>" +
-                      "<td>" +
-                      esc(o.materialTitle || o.materialId || "—") +
-                      "</td>" +
-                      "<td>" +
-                      (Number(o.finalAmount) > 0
-                        ? fmtINR(o.finalAmount)
-                        : "Free") +
-                      "</td>" +
-                      "<td>" +
-                      esc(o.status || "") +
-                      "</td>" +
-                      "<td>" +
-                      esc(fmtDate(o.paidAt || o.createdAt)) +
-                      "</td>" +
-                      "</tr>",
-                  )
-                  .join("")
-              : '<tr><td colspan="4" class="muted" style="text-align:center;padding:24px">No purchases yet.</td></tr>';
-            const m = getModal();
-            m.innerHTML =
-              '<div class="inv-wrap">' +
-              "<h2>" +
-              esc(user.name || "—") +
-              "</h2>" +
-              '<p class="muted">' +
-              esc(user.email || "") +
-              "</p>" +
-              '<div class="table-wrap" style="margin-top:14px"><table class="table"><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>' +
-              rows +
-              "</tbody></table></div>" +
-              '<div class="inv-actions"><button class="btn btn-ghost" data-act="close-modal">Close</button></div></div>';
-            m.showModal();
-          },
-          "export-customer-accounts-csv"() {
-            const rows = state.customers || [];
-            if (!rows.length) return toast("No customer accounts");
-            const headers = [
-              "Name",
-              "Email",
-              "Sign-in",
-              "Joined",
-              "Last login",
-            ];
-            const csv = [headers.join(",")]
-              .concat(
-                rows.map((c) =>
-                  [
-                    c.name || "",
-                    c.email || "",
-                    c.provider || "",
-                    c.createdAt || "",
-                    c.lastLoginAt || "",
-                  ]
-                    .map((v) => '"' + String(v).replace(/"/g, '""') + '"')
-                    .join(","),
-                ),
-              )
-              .join("\n");
-            download(
-              "prepshelf-customers-" + today() + ".csv",
-              csv,
-              "text/csv",
-            );
-            toast("Accounts exported");
-          },
-          "view-invoice"(el) {
-            openInvoice(el.dataset.id);
-          },
-          "download-invoice"(el) {
-            const o = orderById(el.dataset.id);
-            if (!o) return toast("Order not found");
-            const number = o.orderId || o.id || "invoice";
-            download(
-              "invoice-" + String(number).replace(/[^\w-]/g, "") + ".html",
-              invoiceDoc(o),
-              "text/html",
-            );
-            toast("Invoice downloaded");
-          },
-          "print-invoice"(el) {
-            const o = orderById(el.dataset.id);
-            if (!o) return toast("Order not found");
-            const w = window.open("", "_blank", "width=860,height=920");
-            if (!w) return toast("Allow pop-ups to print the invoice");
-            w.document.open();
-            w.document.write(invoiceDoc(o));
-            w.document.close();
-            setTimeout(function () {
-              try {
-                w.focus();
-                w.print();
-              } catch (e) {}
-            }, 400);
-          },
-          async "del-order"(el) {
-            const id = el.dataset.id;
-            const o = orderById(id);
-            if (!o) return toast("Order not found");
-            const label = o.orderId || o.id || id;
-            if (
-              !confirm(
-                "Delete order " +
-                  label +
-                  "?\n\nThis removes the record from Orders & sales and from your reports. It cannot be undone.",
-              )
-            )
-              return;
-            const done = await apiTry("DELETE", [
-              "/api/payments/" + encodeURIComponent(id),
-              "/api/orders/" + encodeURIComponent(id),
-              "/api/payment/" + encodeURIComponent(id),
-              "/api/admin/orders/" + encodeURIComponent(id),
-            ]);
-            if (done) {
-              state.orders = state.orders.filter(
-                (x) => String(orderKey(x)) !== String(id),
-              );
-              render();
-              toast("Order deleted");
-              return;
-            }
-            markOrderDeletedLocally(id);
-            state.orders = state.orders.filter(
-              (x) => String(orderKey(x)) !== String(id),
-            );
-            render();
-            toast("Order hidden on this device (server delete unsupported)");
-          },
-          "restore-hidden-orders"() {
-            const n = readDeletedOrders().length;
-            if (!n) return toast("Nothing hidden");
-            if (
-              !confirm(
-                "Restore " +
-                  n +
-                  " hidden order(s) on this device? They will reappear in the list.",
-              )
-            )
-              return;
-            writeDeletedOrders([]);
-            loadState().then(function () {
-              render();
-              toast("Hidden orders restored");
-            });
-          },
-          "export-csv"() {
-            if (!state.leads.length) return toast("No sign-ups");
-            download(
-              "prepshelf-signups.csv",
-              "contact,date\n" +
-                state.leads
-                  .map(
-                    (l) =>
-                      '"' +
-                      String(l.contact).replace(/"/g, '""') +
-                      '",' +
-                      String(l.createdAt || "").slice(0, 10),
-                  )
-                  .join("\n"),
-              "text/csv",
-            );
-          },
-          "export-orders-csv"() {
-            const rows = state.orders || [];
-            if (!rows.length) return toast("No orders to export");
-            const headers = [
-              "Order ID",
-              "Product",
+            })
+            .catch((e) => toast(e.message || "Export failed"));
+        }
+
+        function exportCsv() {
+          const rows = [
+            ["Contact", "Created"],
+            ...(state.leads || []).map((l) => [
+              l.contact || "",
+              l.createdAt || "",
+            ]),
+          ];
+          download("signups-" + today() + ".csv", csv(rows), "text/csv");
+        }
+
+        function exportOrdersCsv() {
+          const rows = [
+            [
+              "Order",
+              "Date",
+              "Kind",
+              "Item",
               "Name",
               "Email",
               "Phone",
-              "Original Price",
-              "Discount",
-              "Final Amount",
-              "Coupon",
+              "Amount",
               "Status",
-              "Payment ID",
-              "Date",
-            ];
-            const csv = [headers.join(",")]
-              .concat(
-                rows.map((o) =>
-                  [
-                    o.orderId || "",
-                    o.materialTitle || "",
-                    (o.customer && o.customer.name) || "",
-                    (o.customer && o.customer.email) || "",
-                    (o.customer && o.customer.phone) || "",
-                    o.originalPrice || 0,
-                    o.discount || 0,
-                    o.finalAmount || 0,
-                    o.couponCode || "",
-                    o.status || "",
-                    o.paymentId || "",
-                    o.paidAt || o.createdAt || "",
-                  ]
-                    .map((v) => '"' + String(v).replace(/"/g, '""') + '"')
-                    .join(","),
-                ),
-              )
-              .join("\n");
-            download("prepshelf-orders-" + today() + ".csv", csv, "text/csv");
-            toast("Orders exported");
-          },
-          "export-customers-csv"() {
-            const rows = state.orders || [];
-            if (!rows.length) return toast("No orders to export");
-            const seen = {};
-            const list = [];
-            rows.forEach((o) => {
+              "PaymentId",
+            ],
+            ...(state.orders || []).map((o) => {
               const c = o.customer || {};
-              if (!c.email) return;
-              if (seen[c.email]) return;
-              seen[c.email] = true;
-              list.push(c);
-            });
-            if (!list.length) return toast("No customer data to export");
-            const headers = ["Name", "Email", "Phone"];
-            const csv = [headers.join(",")]
-              .concat(
-                list.map((c) =>
-                  [c.name || "", c.email || "", c.phone || ""]
-                    .map((v) => '"' + String(v).replace(/"/g, '""') + '"')
-                    .join(","),
-                ),
-              )
-              .join("\n");
-            download(
-              "prepshelf-customers-" + today() + ".csv",
-              csv,
-              "text/csv",
-            );
-            toast("Customers exported");
-          },
-          async "export-json"() {
-            const all = await apiSend("GET", "/api/export");
-            download(
-              "prepshelf-backup-" + today() + ".json",
-              JSON.stringify(all, null, 2),
-              "application/json",
-            );
-            toast("Backup downloaded");
-          },
-          async "reset-sample"() {
-            if (!confirm("Replace everything with sample content?")) return;
-            await apiSend("POST", "/api/reset");
-            await loadState();
-            render();
-            toast("Sample content restored");
-          },
-        };
+              const item =
+                o.kind === "pass"
+                  ? (o.planName || o.planId || "Pass") + " pass"
+                  : o.materialTitle || o.materialId || "";
+              return [
+                orderKey(o),
+                o.paidAt || o.createdAt || "",
+                o.kind || "material",
+                item,
+                c.name || "",
+                c.email || "",
+                c.phone || "",
+                o.finalAmount || 0,
+                o.status || "",
+                o.paymentId || "",
+              ];
+            }),
+          ];
+          download("orders-" + today() + ".csv", csv(rows), "text/csv");
+        }
 
-        /* ============ FORMS ============ */
-        const forms = {
-          async login(form) {
-            const input = form.querySelector('[name="password"]');
-            const entered = String(input ? input.value : "").trim();
-            if (!entered) {
-              setLoginError("Please type the password.");
-              return;
-            }
-            let res;
-            try {
-              res = await fetch("/api/login", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ password: entered }),
-              });
-            } catch (e) {
-              setLoginError("Cannot reach the server. Is `npm start` running?");
-              return;
-            }
-            if (res.status === 401) {
-              setLoginError("Wrong password. Default is admin123.");
-              if (input) input.select();
-              return;
-            }
-            if (!res.ok) {
-              setLoginError("Server error (" + res.status + ")");
-              return;
-            }
-            let data;
-            try {
-              data = await res.json();
-            } catch (e) {
-              setLoginError("Invalid server response");
-              return;
-            }
-            setToken(data.token);
-            setLoginError("");
-            try {
-              await loadState();
-            } catch (e) {
-              console.error("loadState:", e);
-            }
-            render();
-            toast("Welcome back");
-          },
+        function exportCustomerAccountsCsv() {
+          const rows = [
+            [
+              "ID",
+              "Name",
+              "Email",
+              "Provider",
+              "Joined",
+              "Last login",
+              "Pass plan",
+              "Pass expires",
+            ],
+            ...(state.customers || []).map((c) => [
+              c.id || "",
+              c.name || "",
+              c.email || "",
+              c.provider || "",
+              c.createdAt || "",
+              c.lastLoginAt || "",
+              c.pass ? c.pass.planId : "",
+              c.pass ? c.pass.expiresAt : "",
+            ]),
+          ];
+          download("customers-" + today() + ".csv", csv(rows), "text/csv");
+        }
 
-          async signup(form) {
-            const d = readForm(form);
-            const name = String(d.name || "").trim();
-            const email = String(d.email || "")
-              .trim()
-              .toLowerCase();
-            const pw = String(d.password || "");
-            const cf = String(d.confirm || "");
-            if (name.length < 2)
-              return setSignupError("Please enter your name.");
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-              return setSignupError("Please enter a valid email.");
-            if (pw.length < 6)
-              return setSignupError("Password must be at least 6 characters.");
-            if (pw !== cf) return setSignupError("The passwords do not match.");
-            setSignupError("");
-            try {
-              const r = await fetch("/api/auth/signup", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ name, email, password: pw }),
-              });
-              if (r.status === 404 || r.status === 501)
-                throw new Error(
-                  "Server has no sign-up endpoint yet. Add POST /api/auth/signup, or use password sign-in.",
+        function exportCustomersCsv() {
+          const rows = [
+            ["Name", "Email", "Orders", "Revenue"],
+            ...(state.customers || []).map((c) => {
+              const email = String(c.email || "").toLowerCase();
+              const mine = (state.orders || []).filter((o) => {
+                const oc = o.customer || {};
+                return (
+                  String(oc.email || "").toLowerCase() === email ||
+                  (o.customerId && o.customerId === c.id)
                 );
-              if (!r.ok) throw new Error("Sign up failed (" + r.status + ")");
-              const data = await r.json().catch(() => ({}));
-              if (data.token) {
-                setToken(data.token);
-                await loadState();
-                render();
-                toast("Account created");
-              } else {
-                setSignupError("");
-                state.loginMode = "signin";
-                render();
-                toast("Account created — please sign in");
-              }
-            } catch (e) {
-              setSignupError(e.message || "Sign up failed");
-            }
-          },
+              });
+              const rev = mine
+                .filter((o) => o.status === "paid")
+                .reduce((s, o) => s + (Number(o.finalAmount) || 0), 0);
+              return [c.name || "", c.email || "", mine.length, rev];
+            }),
+          ];
+          download(
+            "customers-orders-" + today() + ".csv",
+            csv(rows),
+            "text/csv",
+          );
+        }
 
-          async "material-save"(form) {
-            const id = form.dataset.id || "";
-            const d = readForm(form);
-            const item = {
-              title: d.title || "Untitled",
-              exam: d.exam || "",
-              type: d.type || MATERIAL_TYPES[0],
-              language: d.language || "English",
-              pages: d.pages === "" ? "" : Number(d.pages),
-              price: Number(d.price) || 0,
-              mrp: Number(d.mrp) || 0,
-              featured: !!d.featured,
-              description: d.description || "",
-              includes: d.includes || "",
-              fileUrl: d.fileUrl || "",
-              privateFileUrl: d.fileUrl || "",
-              buyUrl: "",
-              thumbnailUrl: d.thumbnailUrl || "",
-              razorpay: Number(d.price) > 0,
-              status: d.status || "published",
-              publishAt: d.publishAt ? fromLocalDT(d.publishAt) : "",
-              expiresAt: d.expiresAt ? fromLocalDT(d.expiresAt) : "",
-            };
-            if (!item.exam) return toast("Pick a track first");
-            if (id) item.id = id;
-            await apiSend("POST", "/api/materials", item);
-            closeModal();
-            await loadState();
-            render();
-            toast(id ? "Material updated" : "Material added");
-          },
-          async "track-save"(form) {
-            const id = form.dataset.id || "";
-            const d = readForm(form);
-            const item = {
-              name: d.name || "Untitled",
-              short: String(d.short || "")
-                .slice(0, 5)
-                .toUpperCase(),
-              group: d.group || GOV_GROUP,
-              status: d.status === "soon" ? "soon" : "live",
-              blurb: d.blurb || "",
-              link: d.link || "",
-              hue: Number(d.hue) || 220,
-              order: d.order === "" ? 100 : Number(d.order),
-            };
-            if (!item.short) item.short = item.name.slice(0, 3).toUpperCase();
-            if (id) item.id = id;
-            await apiSend("POST", "/api/exams", item);
-            closeModal();
-            await loadState();
-            render();
-            toast(id ? "Track updated" : "Track added");
-          },
-          async "coupon-save"(form) {
-            const id = form.dataset.id || "";
-            const d = readForm(form);
-            const item = {
-              code: String(d.code || "")
-                .trim()
-                .toUpperCase()
-                .replace(/[^A-Z0-9-]/g, ""),
-              type: d.type === "flat" ? "flat" : "percent",
-              value: Number(d.value) || 0,
-              maxDiscount: d.maxDiscount ? Number(d.maxDiscount) : "",
-              minOrder: d.minOrder ? Number(d.minOrder) : "",
-              maxUses: d.maxUses ? Number(d.maxUses) : "",
-              expiresAt: d.expiresAt ? fromLocalDT(d.expiresAt) : "",
-              active: !!d.active,
-            };
-            if (!item.code) return toast("Code required");
-            if (item.value <= 0) return toast("Value must be greater than 0");
-            if (id) item.id = id;
-            await apiSend("POST", "/api/coupons", item);
-            closeModal();
-            await loadState();
-            render();
-            toast(id ? "Coupon updated" : "Coupon added");
-          },
-          async settings(form) {
-            const patch = readForm(form);
-            const reps = collectRepeaters(form);
-            Object.keys(reps).forEach((path) =>
-              setPath(patch, path, reps[path]),
-            );
-            let featuredChanged = false;
-            Array.prototype.slice.call(form.elements).forEach((el) => {
-              if (el.name && el.name.indexOf("featured-") === 0) {
-                const matId = el.name.slice(9);
-                const mat = state.materials.filter((m) => m.id === matId)[0];
-                if (mat) {
-                  const newVal =
-                    el.type === "checkbox" ? el.checked : !!el.value;
-                  if (mat.featured !== newVal) {
-                    mat.featured = newVal;
-                    featuredChanged = true;
-                  }
-                }
-              }
+        /* ============ ACTIONS ============ */
+        async function toggleFeatured(id) {
+          const m = state.materials.find((x) => x.id === id);
+          if (!m) return;
+          try {
+            await apiSend("POST", "/api/materials", {
+              ...m,
+              featured: !m.featured,
             });
-            if (featuredChanged) {
-              await Promise.all(
-                state.materials.map((m) =>
-                  apiSend("POST", "/api/materials", m),
-                ),
-              );
-            }
-            if (patch.bundle && typeof patch.bundle.enabled !== "undefined")
-              patch.bundle.enabled = !!patch.bundle.enabled;
-            const merged = deepMerge(clone(state.settings), patch);
-            normalizeAds(merged);
-            await apiSend("PUT", "/api/settings", merged);
-            state.settings = merged;
+            toast(m.featured ? "Removed from featured" : "Added to featured");
+            await loadState();
             render();
-            toast("Saved");
-          },
+          } catch (e) {
+            toast(e.message || "Failed");
+          }
+        }
 
-          async password(form) {
-            const cur = form.elements.current.value;
-            const next = form.elements.next.value;
-            const conf = form.elements.confirm.value;
+        async function deleteMaterial(id) {
+          if (!confirm("Delete this material?")) return;
+          try {
+            await apiSend("DELETE", "/api/materials/" + encodeURIComponent(id));
+            toast("Deleted");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Delete failed");
+          }
+        }
 
-            if (next.length < 6)
-              return toast("Use at least 6 characters for the new password");
-            if (next !== conf) return toast("The new passwords do not match");
-            if (next === cur)
-              return toast("The new password must be different");
+        function duplicateMaterial(id) {
+          const m = state.materials.find((x) => x.id === id);
+          if (!m) return;
+          const copy = clone(m);
+          copy.id = "";
+          copy.title = m.title + " (copy)";
+          copy.featured = false;
+          openMaterialModal(copy);
+        }
 
-            let ok = false;
-            try {
+        async function deleteTrack(id) {
+          if (!confirm("Delete this track?")) return;
+          try {
+            await apiSend("DELETE", "/api/exams/" + encodeURIComponent(id));
+            toast("Deleted");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Delete failed");
+          }
+        }
+
+        async function deleteCoupon(id) {
+          if (!confirm("Delete this coupon?")) return;
+          try {
+            await apiSend("DELETE", "/api/coupons/" + encodeURIComponent(id));
+            toast("Deleted");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Delete failed");
+          }
+        }
+
+        async function deleteOrder(id) {
+          if (!confirm("Delete this order record?")) return;
+          try {
+            const tries = [
+              "/api/orders/" + encodeURIComponent(id),
+              "/api/payments/" + encodeURIComponent(id),
+            ];
+            let done = false;
+            for (const url of tries) {
+              try {
+                await apiSend("DELETE", url);
+                done = true;
+                break;
+              } catch (e) {}
+            }
+            markOrderDeletedLocally(id);
+            if (done) toast("Deleted from server");
+            else toast("Hidden locally");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Delete failed");
+          }
+        }
+
+        function restoreHiddenOrders() {
+          writeDeletedOrders([]);
+          toast("Restored hidden orders");
+          loadState().then(render);
+        }
+
+        async function deleteLead(id) {
+          try {
+            await apiSend("DELETE", "/api/leads/" + encodeURIComponent(id));
+            toast("Deleted");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Delete failed");
+          }
+        }
+
+        async function clearLeads() {
+          if (!confirm("Delete ALL notify-me contacts?")) return;
+          try {
+            await apiSend("DELETE", "/api/leads");
+            toast("All leads deleted");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Delete failed");
+          }
+        }
+
+        function viewInvoice(id) {
+          const o = orderById(id);
+          if (!o) return toast("Order not found");
+          openInvoiceModal(o);
+        }
+
+        function downloadInvoice(id) {
+          const o = orderById(id);
+          if (!o) return toast("Order not found");
+          const c = o.customer || {};
+          const isFree = o.status === "free" || !(o.finalAmount > 0);
+          const isPass = o.kind === "pass";
+          const itemTitle = isPass
+            ? (o.planName || o.planId || "Pass") + " pass"
+            : o.materialTitle || o.materialId || "Study material";
+          const lines = [
+            "PrepShelf Invoice",
+            "Invoice: " + (o.orderId || o.id),
+            "Date: " + (o.paidAt || o.createdAt || ""),
+            "Status: " + (isFree ? "Free download" : o.status || ""),
+            "",
+            "Customer: " + (c.name || ""),
+            "Email: " + (c.email || ""),
+            "Phone: " + (c.phone || ""),
+            "",
+            "Item: " + itemTitle,
+            "Amount: " + (isFree ? "Free" : fmtINR(o.finalAmount || 0)),
+            o.paymentId ? "Payment ID: " + o.paymentId : "",
+            o.couponCode ? "Coupon: " + o.couponCode : "",
+          ].filter(Boolean);
+          download(
+            "invoice-" + (o.orderId || o.id) + ".txt",
+            lines.join("\n"),
+            "text/plain",
+          );
+        }
+
+        async function viewCustomer(id) {
+          const c = state.customers.find((x) => x.id === id);
+          if (!c) return;
+          const mine = (state.orders || []).filter((o) => {
+            const oc = o.customer || {};
+            return (
+              o.customerId === id ||
+              (oc.email &&
+                c.email &&
+                String(oc.email).toLowerCase() === c.email.toLowerCase())
+            );
+          });
+          const rows = mine.length
+            ? mine
+                .map(
+                  (o) =>
+                    "<tr><td>" +
+                    esc(
+                      o.kind === "pass"
+                        ? (o.planName || o.planId) + " pass"
+                        : o.materialTitle || o.materialId || "—",
+                    ) +
+                    "</td><td>" +
+                    esc(fmtDate(o.paidAt || o.createdAt)) +
+                    "</td><td>" +
+                    (Number(o.finalAmount) > 0
+                      ? fmtINR(o.finalAmount)
+                      : "Free") +
+                    "</td><td>" +
+                    esc(o.status || "") +
+                    "</td></tr>",
+                )
+                .join("")
+            : '<tr><td colspan="4" class="muted" style="text-align:center;padding:20px">No purchases yet.</td></tr>';
+          const activePass =
+            c.pass && new Date(c.pass.expiresAt).getTime() > Date.now();
+          openModal(
+            '<div style="padding:22px"><h2 style="margin-bottom:6px">' +
+              esc(c.name || "Customer") +
+              '</h2><p class="muted" style="font-size:.9rem;margin-bottom:12px">' +
+              esc(c.email || "") +
+              "</p>" +
+              (activePass
+                ? '<div class="callout" style="margin-bottom:12px"><b>' +
+                  esc(c.pass.planId) +
+                  " pass active</b> till " +
+                  esc(fmtDate(c.pass.expiresAt)) +
+                  "</div>"
+                : "") +
+              '<div class="table-wrap"><table class="table" style="min-width:0"><thead><tr><th>Item</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>' +
+              rows +
+              "</tbody></table></div>" +
+              '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close-modal>Close</button></div></div>',
+          );
+          document
+            .querySelector("[data-close-modal]")
+            .addEventListener("click", closeModal);
+        }
+
+        async function resetSample() {
+          if (
+            !confirm(
+              "Load sample content? This replaces all current content in Firestore.",
+            )
+          )
+            return;
+          try {
+            await apiSend("POST", "/api/reset", {});
+            toast("Sample content loaded");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Reset failed");
+          }
+        }
+
+        function addRepRow(el) {
+          const rep = el.closest("[data-rep]");
+          if (!rep) return;
+          const path = rep.dataset.rep;
+          const fields = REPEATERS[path] || [];
+          const rowsEl = rep.querySelector(".rep-rows");
+          if (rowsEl) {
+            const wrap = document.createElement("div");
+            wrap.innerHTML = repRow(fields, null);
+            rowsEl.appendChild(wrap.firstChild);
+          }
+        }
+        function delRepRow(el) {
+          const row = el.closest(".rep-row");
+          if (row) row.remove();
+        }
+
+        /* ---- Subscriptions: grant / extend / revoke ---- */
+        function openGrantModal(prefill) {
+          prefill = prefill || {};
+          const customers = state.customers || [];
+          const plans = passPlansData().filter((p) => p.enabled !== false);
+          if (!customers.length) return toast("No customers yet");
+          if (!plans.length) return toast("Add at least one pass plan first");
+          openModal(
+            '<form class="modal-form" data-form="grant-pass">' +
+              "<h2>Grant a pass</h2>" +
+              '<div class="field full"><label>Customer</label>' +
+              '<select class="select" name="customerId" required>' +
+              '<option value="">— choose customer —</option>' +
+              customers
+                .map((c) => {
+                  const has =
+                    c.pass && new Date(c.pass.expiresAt).getTime() > Date.now();
+                  const suffix = has
+                    ? " — active " +
+                      c.pass.planId +
+                      " till " +
+                      fmtDate(c.pass.expiresAt)
+                    : "";
+                  return (
+                    '<option value="' +
+                    esc(c.id) +
+                    '"' +
+                    (prefill.customerId === c.id ? " selected" : "") +
+                    ">" +
+                    esc(
+                      (c.name || "(no name)") +
+                        " · " +
+                        (c.email || c.id) +
+                        suffix,
+                    ) +
+                    "</option>"
+                  );
+                })
+                .join("") +
+              "</select></div>" +
+              '<div class="field full"><label>Plan</label>' +
+              '<select class="select" name="planId" required>' +
+              plans
+                .map(
+                  (p) =>
+                    '<option value="' +
+                    esc(p.id) +
+                    '"' +
+                    (prefill.planId === p.id ? " selected" : "") +
+                    ">" +
+                    esc(p.name) +
+                    " · " +
+                    fmtINR(p.price) +
+                    " / " +
+                    esc(p.durationDays) +
+                    "d</option>",
+                )
+                .join("") +
+              "</select></div>" +
+              fld({
+                name: "days",
+                label: "Days override",
+                type: "number",
+                value: 30,
+                hint: "Leave at 30 for monthly, 365 for yearly.",
+              }) +
+              fld({
+                name: "extend",
+                label: "Extend from current expiry (renewal)",
+                type: "checkbox",
+                value: !!prefill.extend,
+              }) +
+              '<div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Cancel</button><button type="submit" class="btn btn-primary">Grant</button></div>' +
+              "</form>",
+          );
+          document
+            .querySelector("[data-close-modal]")
+            .addEventListener("click", closeModal);
+          const planSel = document.querySelector('select[name="planId"]');
+          const daysInp = document.querySelector('input[name="days"]');
+          if (planSel && daysInp) {
+            planSel.addEventListener("change", () => {
+              const p = plans.find((x) => x.id === planSel.value);
+              if (p && p.durationDays) daysInp.value = p.durationDays;
+            });
+            if (prefill.planId) {
+              const p = plans.find((x) => x.id === prefill.planId);
+              if (p && p.durationDays) daysInp.value = p.durationDays;
+            }
+          }
+        }
+
+        async function revokePass(id) {
+          if (!confirm("Revoke this pass immediately?")) return;
+          try {
+            await apiSend("POST", "/api/admin/passes/revoke", {
+              customerId: id,
+            });
+            toast("Pass revoked");
+            await loadState();
+            render();
+          } catch (e) {
+            toast(e.message || "Revoke failed");
+          }
+        }
+
+        function extendPass(id, planId) {
+          openGrantModal({ customerId: id, planId: planId, extend: true });
+        }
+
+        function grantPass() {
+          openGrantModal({});
+        }
+
+        /* ---- Event router ---- */
+        async function handleAct(act, el) {
+          if (act === "logout") {
+            setToken("");
+            state.settings = null;
+            render();
+            return;
+          }
+          if (act === "login-mode") {
+            state.loginMode = el.dataset.mode || "signin";
+            renderLogin();
+            return;
+          }
+          if (act === "google-help") {
+            toast(
+              "Google sign-in is not configured. Add a Client ID in Security.",
+            );
+            return;
+          }
+          if (act === "new-material") return openMaterialModal(newMaterial());
+          if (act === "edit-material")
+            return openMaterialModal(
+              state.materials.find((m) => m.id === el.dataset.id) ||
+                newMaterial(),
+            );
+          if (act === "dup-material") return duplicateMaterial(el.dataset.id);
+          if (act === "del-material") return deleteMaterial(el.dataset.id);
+          if (act === "toggle-featured") return toggleFeatured(el.dataset.id);
+          if (act === "new-track") return openTrackModal(newTrack());
+          if (act === "edit-track")
+            return openTrackModal(
+              state.exams.find((x) => x.id === el.dataset.id) || newTrack(),
+            );
+          if (act === "del-track") return deleteTrack(el.dataset.id);
+          if (act === "new-coupon") return openCouponModal(newCoupon());
+          if (act === "edit-coupon")
+            return openCouponModal(
+              state.coupons.find((c) => c.id === el.dataset.id) || newCoupon(),
+            );
+          if (act === "del-coupon") return deleteCoupon(el.dataset.id);
+          if (act === "view-invoice") return viewInvoice(el.dataset.id);
+          if (act === "download-invoice") return downloadInvoice(el.dataset.id);
+          if (act === "del-order") return deleteOrder(el.dataset.id);
+          if (act === "view-customer") return viewCustomer(el.dataset.id);
+          if (act === "del-lead") return deleteLead(el.dataset.id);
+          if (act === "clear-leads") return clearLeads();
+          if (act === "export-json") return exportJson();
+          if (act === "export-csv") return exportCsv();
+          if (act === "export-orders-csv") return exportOrdersCsv();
+          if (act === "export-customers-csv") return exportCustomersCsv();
+          if (act === "export-customer-accounts-csv")
+            return exportCustomerAccountsCsv();
+          if (act === "restore-hidden-orders") return restoreHiddenOrders();
+          if (act === "reset-sample") return resetSample();
+          if (act === "rep-add") return addRepRow(el);
+          if (act === "rep-del") return delRepRow(el);
+          if (act === "add-pass-plan") return addPassPlan();
+          if (act === "del-pass-plan")
+            return delPassPlan(Number(el.dataset.idx));
+          if (act === "save-passes") return savePasses();
+          if (act === "grant-pass") return grantPass();
+          if (act === "revoke-pass") return revokePass(el.dataset.id);
+          if (act === "extend-pass")
+            return extendPass(el.dataset.id, el.dataset.plan);
+        }
+
+        document.addEventListener("click", (e) => {
+          const navBtn = e.target.closest("[data-nav]");
+          if (navBtn) {
+            state.route = navBtn.dataset.nav;
+            render();
+            return;
+          }
+          const actBtn = e.target.closest("[data-act]");
+          if (actBtn) {
+            handleAct(actBtn.dataset.act, actBtn);
+          }
+        });
+
+        /* ---- Form submit ---- */
+        document.addEventListener("submit", async (e) => {
+          const form = e.target.closest("form[data-form]");
+          if (!form) return;
+          e.preventDefault();
+          const kind = form.dataset.form;
+
+          try {
+            if (kind === "login") {
+              const body = readForm(form);
+              if (!body.password) return toast("Password required");
               const r = await fetch("/api/login", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({ password: cur }),
+                body: JSON.stringify({ password: body.password }),
               });
-              ok = r.ok;
-            } catch (e) {
-              return toast("Could not reach the server");
-            }
-            if (!ok) {
-              toast("Current password is wrong");
-              return;
-            }
-
-            let saved = false;
-            try {
-              await apiSend("POST", "/api/admin/password", {
-                current: cur,
-                next: next,
-              });
-              saved = true;
-            } catch (e) {
-              try {
-                const merged = deepMerge(clone(state.settings), {
-                  adminPassword: next,
-                });
-                await apiSend("PUT", "/api/settings", merged);
-                state.settings = merged;
-                saved = true;
-              } catch (e2) {
-                saved = false;
-              }
-            }
-            if (!saved) return toast("Could not save the new password");
-
-            try {
-              const lr = await fetch("/api/login", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ password: next }),
-              });
-              if (lr.ok) {
-                const data = await lr.json();
-                if (data && data.token) setToken(data.token);
-              }
-            } catch (e) {}
-
-            form.reset();
-            toast("Password changed. Use it next time you sign in.");
-          },
-        };
-
-        /* ============ EVENTS ============ */
-        document.addEventListener("click", function (e) {
-          const target = e.target;
-          if (!target || !target.closest) return;
-          const navBtn = target.closest("[data-nav]");
-          if (navBtn) {
-            e.preventDefault();
-            const route = navBtn.dataset.nav;
-            if (state.route === route) return;
-            state.route = route;
-            render();
-            try {
-              location.hash = "#/" + route;
-            } catch (err) {}
-            window.scrollTo(0, 0);
-            return;
-          }
-          const actEl = target.closest("[data-act]");
-          if (actEl) {
-            const fn = actions[actEl.dataset.act];
-            if (fn) {
-              e.preventDefault();
-              fn(actEl, e);
-              return;
-            }
-          }
-          const m = getModal();
-          if (m && e.target === m) closeModal();
-        });
-
-        document.addEventListener(
-          "click",
-          function (e) {
-            const btn =
-              e.target && e.target.closest
-                ? e.target.closest("#login-btn")
-                : null;
-            if (!btn) return;
-            const form = document.getElementById("login-form");
-            if (!form) return;
-            e.preventDefault();
-            forms.login(form);
-          },
-          true,
-        );
-
-        document.addEventListener("submit", function (e) {
-          const form =
-            e.target && e.target.closest
-              ? e.target.closest("form[data-form]")
-              : null;
-          if (!form) return;
-          e.preventDefault();
-          const fn = forms[form.dataset.form];
-          if (fn) fn(form);
-        });
-
-        document.addEventListener("input", function (e) {
-          if (e.target.id === "mat-q") {
-            state.matQ = e.target.value.trim();
-            refreshMatRows();
-          }
-          if (e.target.id === "pw") setLoginError("");
-        });
-        document.addEventListener("change", function (e) {
-          if (e.target.id === "mat-track") {
-            state.matTrack = e.target.value;
-            refreshMatRows();
-          }
-          if (e.target.id === "mat-price") {
-            state.matPrice = e.target.value;
-            refreshMatRows();
-          }
-          if (
-            e.target.id === "import-file" &&
-            e.target.files &&
-            e.target.files[0]
-          ) {
-            importBackup(e.target.files[0]);
-            e.target.value = "";
-          }
-        });
-
-        function importBackup(file) {
-          const reader = new FileReader();
-          reader.onload = async function () {
-            try {
-              const data = JSON.parse(String(reader.result));
-              await apiSend("POST", "/api/import", data);
+              const data = await r.json();
+              if (!r.ok) throw new Error(data.error || "Login failed");
+              setToken(data.token);
               await loadState();
               render();
-              toast("Backup restored");
-            } catch (err) {
-              toast("That file is not a valid backup");
+              toast("Signed in");
+              return;
             }
-          };
-          reader.readAsText(file);
-        }
 
-        window.addEventListener("hashchange", function () {
-          if (!auth.get()) return;
-          const raw = (location.hash.slice(1) || "/dashboard").replace(
-            /^\//,
-            "",
-          );
-          const key = raw.split("?")[0];
-          if (ROUTES[key] && state.route !== key) {
-            state.route = key;
-            render();
+            if (kind === "signup") {
+              const body = readForm(form);
+              const r = await fetch("/api/auth/signup", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(body),
+              });
+              const data = await r.json();
+              if (!r.ok) throw new Error(data.error || "Sign up failed");
+              setToken(data.token);
+              await loadState();
+              render();
+              toast("Account created");
+              return;
+            }
+
+            if (kind === "password") {
+              const body = readForm(form);
+              await apiSend("POST", "/api/admin/password", {
+                current: body.current,
+                next: body.next,
+              });
+              toast("Password changed");
+              form.reset();
+              return;
+            }
+
+            if (kind === "settings") {
+              const partial = readForm(form);
+              // Featured checkboxes
+              const featuredInputs = $$('input[name^="featured-"]', form);
+              if (featuredInputs.length) {
+                const picked = new Set(
+                  featuredInputs
+                    .filter((el) => el.checked)
+                    .map((el) => el.name.replace("featured-", "")),
+                );
+                for (const m of state.materials) {
+                  const should = picked.has(m.id);
+                  if (!!m.featured !== should) {
+                    await apiSend("POST", "/api/materials", {
+                      ...m,
+                      featured: should,
+                    });
+                  }
+                }
+              }
+              // Repeaters
+              if (form.dataset.repRoot) {
+                Object.assign(partial, collectRepeaters(form));
+              }
+              const merged = deepMerge(clone(state.settings), partial);
+              await apiSend("PUT", "/api/settings", merged);
+              toast("Saved");
+              await loadState();
+              render();
+              return;
+            }
+
+            if (kind === "material") {
+              const body = readForm(form);
+              if (!body.id) body.id = slugify(body.title || "");
+              await apiSend("POST", "/api/materials", body);
+              toast("Material saved");
+              closeModal();
+              await loadState();
+              render();
+              return;
+            }
+
+            if (kind === "track") {
+              const body = readForm(form);
+              if (!body.id) body.id = slugify(body.name || "");
+              await apiSend("POST", "/api/exams", body);
+              toast("Track saved");
+              closeModal();
+              await loadState();
+              render();
+              return;
+            }
+
+            if (kind === "coupon") {
+              const body = readForm(form);
+              if (body.expiresAt) body.expiresAt = fromLocalDT(body.expiresAt);
+              if (!body.id) body.id = slugify(body.code || "");
+              await apiSend("POST", "/api/coupons", body);
+              toast("Coupon saved");
+              closeModal();
+              await loadState();
+              render();
+              return;
+            }
+
+            if (kind === "grant-pass") {
+              const body = readForm(form);
+              if (!body.customerId) return toast("Pick a customer");
+              await apiSend("POST", "/api/admin/passes/grant", {
+                customerId: body.customerId,
+                planId: body.planId,
+                days: Number(body.days) || 30,
+                extend: !!body.extend,
+              });
+              toast("Pass granted");
+              closeModal();
+              await loadState();
+              render();
+              return;
+            }
+          } catch (err) {
+            toast(err.message || "Save failed");
           }
         });
 
-        (async function init() {
-          try {
-            const r = await fetch("/api/settings", { cache: "no-store" });
-            if (!r.ok) throw new Error("status " + r.status);
-            console.log("[init] ✓ Server reachable");
-          } catch (e) {
-            console.error("[init] ✗ Cannot reach server:", e);
-            showFatal(
-              "Cannot reach the server. Open http://localhost:3000/admin and make sure `npm start` is running.",
-            );
+        /* ============ BOOT ============ */
+        (async function boot() {
+          if (!auth.get()) {
+            renderLogin();
+            return;
           }
           try {
-            if (auth.get()) {
-              try {
-                await loadState();
-              } catch (e) {
-                setToken("");
-              }
-            }
-            const raw = (location.hash.slice(1) || "/dashboard").replace(
-              /^\//,
-              "",
-            );
-            const key = raw.split("?")[0];
-            if (ROUTES[key]) state.route = key;
+            await loadState();
             render();
-          } catch (err) {
-            showFatal(err && err.message ? err.message : String(err));
+          } catch (e) {
+            setToken("");
+            renderLogin();
           }
         })();
       })();

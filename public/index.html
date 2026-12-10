@@ -963,6 +963,94 @@
       }
 
       /* ============================================================
+         PASSES — plan cards (monthly / yearly / custom)
+      ============================================================ */
+      .pass-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 22px;
+        flex-wrap: wrap;
+      }
+      .pass-head h2 {
+        font-size: clamp(1.5rem, 3vw, 2.1rem);
+      }
+      .pass-head p {
+        color: var(--muted);
+        margin-top: 6px;
+        max-width: 56ch;
+      }
+      .plan-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+      }
+      .plan {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 26px 22px 22px;
+        border: 1.5px solid var(--line);
+        border-radius: 18px;
+        background: #fff;
+      }
+      .plan--hl {
+        border-color: var(--blue);
+        box-shadow: 0 18px 40px -28px var(--blue);
+      }
+      .plan-badge {
+        position: absolute;
+        top: -11px;
+        right: 18px;
+        background: var(--amber);
+        color: #3a2600;
+        font: 700 0.72rem var(--font-head);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+      .plan h3 {
+        font-size: 1.18rem;
+      }
+      .plan-price {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+      }
+      .plan-price .price {
+        font-size: 2rem;
+      }
+      .plan-per {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .plan .check-list {
+        flex: 1;
+      }
+      .plan .btn {
+        margin-top: auto;
+      }
+      .pass-note {
+        margin-top: 14px;
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+      .pass-active-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--green-tint);
+        color: var(--green);
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 0.85rem;
+      }
+
+      /* ============================================================
          VISION — bold blue quote block (home page)
       ============================================================ */
       .vision {
@@ -1256,6 +1344,18 @@
       }
       .buy-card .btn {
         margin-top: 18px;
+      }
+      .buy-card .pass-hint {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--green-tint);
+        color: var(--green);
+        font-size: 0.86rem;
+        font-weight: 600;
+        margin-bottom: 12px;
       }
       .check-list li {
         display: flex;
@@ -1584,7 +1684,6 @@
           font-size: 1.65rem;
         }
 
-        /* ---- Material cards: 2-column like tracks ---- */
         .m-grid {
           grid-template-columns: 1fr 1fr;
           gap: 12px;
@@ -1625,6 +1724,9 @@
         .m-card .badge--green {
           font-size: 0.7rem;
           padding: 2px 6px;
+        }
+        .plan-grid {
+          grid-template-columns: 1fr;
         }
       }
       @media (max-width: 380px) {
@@ -1667,6 +1769,49 @@
           alt: "",
         };
 
+        const DEFAULT_PASS_PLANS = [
+          {
+            id: "monthly",
+            name: "Monthly",
+            price: 199,
+            mrp: 399,
+            interval: "month",
+            durationDays: 30,
+            enabled: true,
+            highlight: false,
+            order: 1,
+            badge: "",
+            ctaLabel: "Start monthly",
+            examIds: [],
+            benefits: [
+              "Every paid pack, every exam",
+              "All new material while active",
+              "Cancel anytime — no auto-renew",
+            ],
+            externalUrl: "",
+          },
+          {
+            id: "yearly",
+            name: "Yearly",
+            price: 1499,
+            mrp: 2499,
+            interval: "year",
+            durationDays: 365,
+            enabled: true,
+            highlight: true,
+            order: 2,
+            badge: "Best value",
+            ctaLabel: "Start yearly",
+            examIds: [],
+            benefits: [
+              "Everything in Monthly",
+              "2 months free vs monthly",
+              "Priority on new drops",
+            ],
+            externalUrl: "",
+          },
+        ];
+
         const DEFAULT_SETTINGS = {
           siteName: "PrepShelf",
           tagline: "Study material for government exams and career prep.",
@@ -1674,6 +1819,12 @@
           telegram: "",
           email: "",
           parent: { name: "", url: "" },
+          passes: {
+            enabled: true,
+            title: "All-Exam Pass",
+            subtitle: "One payment. Every exam, every new drop.",
+            plans: DEFAULT_PASS_PLANS,
+          },
           bundle: {
             enabled: true,
             title: "All-Exam Pass",
@@ -1708,7 +1859,9 @@
             show: {
               tracks: true,
               featured: true,
+              passes: true,
               bundle: true,
+              vision: true,
               lead: true,
               faq: true,
             },
@@ -1754,6 +1907,17 @@
         const tint = (h) => `--tint:hsl(${h} 65% 94%);--tone:hsl(${h} 55% 28%)`;
         const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
+        function safeNext(v) {
+          const s = String(v || "").trim();
+          if (!s) return "#/";
+          if (/^#\/(login|signup)\b/.test(s)) return "#/";
+          if (/^#\//.test(s)) return s;
+          if (/^\/(?!\/)/.test(s)) return s;
+          return "#/";
+        }
+        const loginHref = (next) =>
+          "#/login?next=" + encodeURIComponent(safeNext(next));
+
         function isVisible(m) {
           const now = Date.now();
           if (m.status === "draft") return false;
@@ -1780,6 +1944,7 @@
           file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
           gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-2 0-4-.5-4-2.2S9.6 4 12 8Zm0 0c2 0 4-.5 4-2.2S14.4 4 12 8Z"/>',
           cap: '<path d="m12 4 10 5-10 5L2 9l10-5Z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"/>',
+          lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
         };
         const icon = (n, size = 18) =>
           `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ""}</svg>`;
@@ -1820,6 +1985,7 @@
         let settings = clone(DEFAULT_SETTINGS);
         let user = null;
         let page = {};
+        let authNext = "#/";
 
         async function loadSettings() {
           try {
@@ -1851,9 +2017,74 @@
           }
         }
 
-        /* ============================================================
-           CUSTOMER AUTH
-        ============================================================ */
+        function resolvePasses() {
+          const P = settings.passes || {};
+          if (P && Array.isArray(P.plans) && P.plans.length > 0) {
+            return {
+              enabled: P.enabled !== false,
+              title: P.title || "All-Exam Pass",
+              subtitle: P.subtitle || "",
+              plans: P.plans,
+            };
+          }
+          const b = settings.bundle || {};
+          if (b && b.enabled !== false && Number(b.price) > 0) {
+            return {
+              enabled: true,
+              title: b.title || "All-Exam Pass",
+              subtitle: b.subtitle || "",
+              plans: [
+                {
+                  id: "annual",
+                  name: "Annual",
+                  price: Number(b.price) || 999,
+                  mrp: Number(b.mrp) || 0,
+                  interval: "year",
+                  durationDays: 365,
+                  enabled: true,
+                  highlight: true,
+                  order: 1,
+                  badge: "",
+                  ctaLabel: b.buttonLabel || "Get the pass",
+                  examIds: [],
+                  benefits: String(b.points || "")
+                    .split("\n")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                  externalUrl: safeUrl(b.url) || "",
+                },
+              ],
+            };
+          }
+          return { enabled: false, title: "", subtitle: "", plans: [] };
+        }
+        function enabledPlans() {
+          const P = resolvePasses();
+          if (!P.enabled) return [];
+          return P.plans
+            .filter((p) => p && p.id && p.enabled !== false)
+            .slice()
+            .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+        }
+
+        function passActive() {
+          if (!user || !user.pass || !user.pass.active) return false;
+          const exp = new Date(user.pass.expiresAt).getTime();
+          return !isNaN(exp) && exp > Date.now();
+        }
+        function passCovers(m) {
+          if (!passActive()) return false;
+          const scope = user.pass.examIds || [];
+          return scope.length === 0 || scope.indexOf(m.exam) !== -1;
+        }
+        function planPer(p) {
+          if (p.interval === "month") return "/month";
+          if (p.interval === "year") return "/year";
+          if (Number(p.durationDays) > 0)
+            return " / " + p.durationDays + " days";
+          return "";
+        }
+
         const CUSTOMER_TOKEN_KEY = "ps_customer_token";
         const userAuth = {
           enabled: true,
@@ -1944,9 +2175,6 @@
           return data;
         }
 
-        /* ============================================================
-           GOOGLE IDENTITY SERVICES
-        ============================================================ */
         const GIS_SRC = "https://accounts.google.com/gsi/client";
         let gisPromise = null;
 
@@ -2033,6 +2261,17 @@
             });
         }
 
+        function navigateToNext() {
+          const next = safeNext(authNext);
+          authNext = "#/";
+          if (/^\//.test(next)) {
+            location.assign(next);
+            return;
+          }
+          if (location.hash === next) renderRoute();
+          else location.hash = next;
+        }
+
         async function handleGoogleCredential(resp) {
           const cred = resp && resp.credential;
           if (!cred) return toast("Google sign-in was cancelled");
@@ -2046,9 +2285,12 @@
             if (!r.ok) throw new Error(data.error || "Google sign-in failed");
             if (!data.token) throw new Error("Server did not return a token");
             user = userAuth._setUserFromGoogle(data);
+            try {
+              const fresh = await userAuth.session();
+              if (fresh) user = fresh;
+            } catch (e) {}
             toast("Signed in with Google");
-            if (location.hash === "#/" || location.hash === "") renderRoute();
-            else location.hash = "#/";
+            navigateToNext();
           } catch (e) {
             toast(e.message || "Google sign-in failed");
           }
@@ -2056,13 +2298,17 @@
 
         const Logo = () =>
           `<a class="logo" href="#/" aria-label="${esc(settings.siteName)} home"><span class="logo-mark">${icon("book", 16)}</span>${esc(settings.siteName)}</a>`;
-        /* Our vision is now a standalone page (/vision.html) — removed from navbar. */
+
+        /* ============================================================
+           PATCH 2 — "Passes" removed from navbar.
+           The #/passes route still works (viewPasses + ROUTES unchanged).
+        ============================================================ */
         const NAV = [
           { href: "#/", label: "Home", match: (p) => p === "/" },
           {
             href: "#/materials",
             label: "Study material",
-            match: (p) => p.startsWith("/material"),
+            match: (p) => p.startsWith("/material") && p !== "/material/x",
           },
         ];
 
@@ -2078,6 +2324,7 @@
           ).join("");
 
           const displayName = user ? user.name || user.email || "Account" : "";
+          const hasPass = passActive();
 
           const bar = user
             ? `<div class="profile-menu">
@@ -2090,17 +2337,19 @@
                    <div class="profile-dropdown-head">
                      <div class="profile-dropdown-name">${esc(user.name || "Account")}</div>
                      <div class="profile-dropdown-email">${esc(user.email || "")}</div>
+                     ${hasPass ? `<div style="margin-top:6px"><span class="badge badge--green">${esc(user.pass.planName || "Pass")} active</span></div>` : ""}
                    </div>
                    <a href="#/account" role="menuitem">${icon("user", 16)}<span>My account</span></a>
                    <a href="#/account" role="menuitem">${icon("receipt", 16)}<span>Purchases &amp; invoices</span></a>
+                   <a href="#/passes" role="menuitem">${icon("cap", 16)}<span>${hasPass ? "Manage pass" : "See passes"}</span></a>
                    <button type="button" class="signout" data-action="signOut" role="menuitem">${icon("logout", 16)}<span>Sign out</span></button>
                  </div>
                </div>`
-            : `<a class="nav-link-btn" href="#/login">Log in</a><a class="btn btn-dark" href="#/signup">Sign up</a>`;
+            : `<a class="nav-link-btn" href="${loginHref("#/")}">Log in</a><a class="btn btn-dark" href="#/signup">Sign up</a>`;
 
           const drawer = user
             ? `<a class="btn btn-ghost" href="#/account">My account</a><button class="btn btn-ghost" data-action="signOut">Sign out</button>`
-            : `<a class="btn btn-ghost" href="#/login">Log in</a><a class="btn btn-dark" href="#/signup">Sign up</a>`;
+            : `<a class="btn btn-ghost" href="${loginHref("#/")}">Log in</a><a class="btn btn-dark" href="#/signup">Sign up</a>`;
 
           return `<div class="wrap"><div class="nav glass">${Logo()}
       <nav class="nav-links" aria-label="Main">${links}</nav>
@@ -2138,10 +2387,11 @@
           const tracks = exams.filter((e) => e.status !== "soon").slice(0, 6);
           const explore = [
             `<li><a href="#/materials">Study material</a></li>`,
+            `<li><a href="#/passes">Passes</a></li>`,
             `<li><a href="/vision.html">Our vision</a></li>`,
             user
               ? `<li><a href="#/account">My account</a></li>`
-              : `<li><a href="#/login">Log in</a></li>`,
+              : `<li><a href="${loginHref("#/")}">Log in</a></li>`,
           ].join("");
           return `<div class="wrap"><div class="foot-grid">
       <div>${Logo()}<p class="muted" style="margin-top:12px;max-width:34ch">${esc(s.tagline)}</p><div style="margin-top:18px">${powered}</div></div>
@@ -2161,13 +2411,14 @@
         }
         function MaterialCard(m, examsById) {
           const e = examsById[m.exam];
+          const unlocked = m.price > 0 && passCovers(m);
           return `<a class="m-card" href="#/material/${esc(m.id)}">
       <div class="cover" style="${tint(e ? e.hue : 220)}">${
         m.thumbnailUrl
           ? `<img src="${esc(m.thumbnailUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9">`
           : ""
       }<span class="cover-exam" style="position:relative;z-index:1">${esc(e ? e.short : "PDF")}</span><span class="cover-type" style="position:relative;z-index:1">${esc(m.type)}</span></div>
-      <div class="m-body"><div class="m-meta"><span class="badge">${esc(m.language)}</span>${m.pages ? `<span class="badge">${m.pages} pages</span>` : ""}</div>
+      <div class="m-body"><div class="m-meta"><span class="badge">${esc(m.language)}</span>${m.pages ? `<span class="badge">${m.pages} pages</span>` : ""}${unlocked ? `<span class="badge badge--green">Unlocked</span>` : ""}</div>
         <h3 class="m-title">${esc(m.title)}</h3><div class="m-foot">${priceBlock(m)}</div></div></a>`;
         }
         function ExamTile(e, counts) {
@@ -2255,37 +2506,62 @@
         <button class="btn btn-primary" type="submit">Notify me</button></form></div>`;
         };
 
-        function materialAction(m) {
-          const wa = settings.whatsapp
-            ? `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent("Hi, I want to get: " + m.title)}`
-            : "";
-          if (m.price > 0) {
-            const ext = safeUrl(m.buyUrl);
-            if (ext)
-              return {
-                href: ext,
-                label: `Buy for ${fmtINR(m.price)}`,
-                cls: "btn-accent",
-              };
-            return {
-              href: "/pay.html?id=" + encodeURIComponent(m.id),
-              label: `Buy for ${fmtINR(m.price)}`,
-              cls: "btn-accent",
-            };
-          }
-          return {
-            href: "/pay.html?id=" + encodeURIComponent(m.id),
-            label: "Download free PDF",
-            cls: "btn-primary",
-          };
+        function PlanCard(p) {
+          const live = passActive() && user.pass.planId === p.id;
+          const save =
+            Number(p.mrp) > Number(p.price) && p.price > 0
+              ? Math.round((1 - p.price / p.mrp) * 100)
+              : 0;
+          const ctaLabel = p.ctaLabel || "Get " + p.name;
+          const btn = live
+            ? `<button class="btn btn-ghost btn-block" disabled>Active till ${esc(fmtDate(user.pass.expiresAt))}</button>`
+            : `<button class="btn ${p.highlight ? "btn-accent" : "btn-primary"} btn-block" data-action="buyPass" data-plan="${esc(p.id)}">${esc(ctaLabel)}</button>`;
+          return `<div class="plan ${p.highlight ? "plan--hl" : ""}">
+            ${p.badge ? `<span class="plan-badge">${esc(p.badge)}</span>` : ""}
+            <h3>${esc(p.name)}</h3>
+            <div class="plan-price"><span class="price">${fmtINR(p.price)}</span><span class="plan-per">${esc(planPer(p))}</span></div>
+            ${save ? `<div><s class="mrp">${fmtINR(p.mrp)}</s> <span class="badge badge--green">Save ${save}%</span></div>` : ""}
+            <ul class="check-list">${(p.benefits || []).map((b) => `<li>${icon("check", 18)}<span>${esc(b)}</span></li>`).join("")}</ul>
+            ${btn}
+          </div>`;
         }
+        function PassSection() {
+          const P = resolvePasses();
+          if (!P.enabled) return "";
+          const plans = enabledPlans();
+          if (!plans.length) return "";
+          const activeBadge = passActive()
+            ? `<span class="pass-active-badge">${icon("check", 14)} ${esc(user.pass.planName || "Pass")} active till ${esc(fmtDate(user.pass.expiresAt))}</span>`
+            : "";
+          return `<section class="section--tight" id="passes"><div class="wrap">
+            <div class="pass-head">
+              <div>
+                <h2>${esc(P.title || "All-Exam Pass")}</h2>
+                ${P.subtitle ? `<p>${esc(P.subtitle)}</p>` : ""}
+              </div>
+              ${activeBadge}
+            </div>
+            <div class="plan-grid">${plans.map(PlanCard).join("")}</div>
+            <p class="pass-note">Passes are tied to your account. Sign in once and every covered pack unlocks automatically.</p>
+          </div></section>`;
+        }
+
         function ActionButton(m) {
-          const a = materialAction(m),
-            ic = icon(m.price > 0 ? "arrow" : "download");
-          if (!a.href)
-            return `<button class="btn ${a.cls} btn-block" data-action="noLink">${ic} ${a.label}</button>`;
-          const isExternal = /^https?:/i.test(a.href);
-          return `<a class="btn ${a.cls} btn-block" href="${esc(a.href)}"${isExternal ? ' target="_blank" rel="noopener"' : ""}>${ic} ${a.label}</a>`;
+          if (m.price > 0 && passCovers(m))
+            return `<button class="btn btn-primary btn-block" data-action="download" data-id="${esc(m.id)}">${icon("download")} Download with your pass</button>`;
+
+          if (m.price > 0) {
+            if (!user)
+              return `<a class="btn btn-accent btn-block" href="${loginHref("/pay.html?id=" + encodeURIComponent(m.id))}">${icon("arrow")} Log in to buy ${fmtINR(m.price)}</a>`;
+            const ext = safeUrl(m.buyUrl);
+            const href = ext || "/pay.html?id=" + encodeURIComponent(m.id);
+            return `<a class="btn btn-accent btn-block" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ""}>${icon("arrow")} Buy for ${fmtINR(m.price)}</a>`;
+          }
+
+          if (!user)
+            return `<a class="btn btn-primary btn-block" href="${loginHref("#/material/" + m.id)}">${icon("lock")} Log in to download free</a>`;
+
+          return `<button class="btn btn-primary btn-block" data-action="download" data-id="${esc(m.id)}">${icon("download")} Download free PDF</button>`;
         }
 
         const materialCounts = (ms) => {
@@ -2314,20 +2590,19 @@
           const soon = exams.length - live.length;
           page = { scope: "home", exams, counts, group: "" };
           const examsById = byId(exams);
-          const b = settings.bundle || {};
           const H = settings.home || {};
           const show = H.show || {};
-          const bundleAction =
-            safeUrl(b.url) ||
-            (settings.whatsapp
-              ? `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent("Hi, I want the " + b.title)}`
-              : "");
           const faqList = (H.faq || [])
             .map(
               (x) =>
                 `<details><summary>${esc(x.q || "")}</summary><p>${esc(x.a || "")}</p></details>`,
             )
             .join("");
+          const passPlansList = enabledPlans();
+          const hasActive = passActive();
+          const heroChip = passPlansList.length
+            ? `<a class="hero-chip" href="#/passes"><span class="ico">${icon("cap", 20)}</span><span><b>${hasActive ? esc(user.pass.planName || "Pass") + " active" : resolvePasses().title || "All-Exam Pass"}</b><small>${hasActive ? "till " + esc(fmtDate(user.pass.expiresAt)) : passPlansList.length + " plan" + (passPlansList.length === 1 ? "" : "s") + " available"}</small></span></a>`
+            : `<a class="hero-chip" href="/vision.html"><span class="ico">${icon("cap", 20)}</span><span><b>${live.length} tracks live</b><small>${soon ? soon + " more coming soon" : "More on the way"}</small></span></a>`;
 
           return `
       <section class="hero"><div class="wrap hero-grid">
@@ -2351,7 +2626,7 @@
               <span class="hb-bottom"><span class="hb-title">${esc(m.title)}</span><span class="hb-price">${m.price > 0 ? fmtINR(m.price) : "Free"}</span></span></a>`;
             })
             .join("")}
-          <a class="hero-chip" href="/vision.html"><span class="ico">${icon("cap", 20)}</span><span><b>${live.length} tracks live</b><small>${soon ? soon + " more coming soon" : "More on the way"}</small></span></a>
+          ${heroChip}
         </div></div></section>
       <div class="wrap benefits">
         <div class="benefit"><span class="ico">${icon("file", 20)}</span><div><b>Opens on any phone</b><span>Light PDFs that need no special app.</span></div></div>
@@ -2371,20 +2646,8 @@
         <div class="m-grid">${featured.map((m) => MaterialCard(m, examsById)).join("")}</div>${adSlot("home-mid")}</div></section>`
           : ""
       }
-      ${
-        b.enabled !== false && show.bundle !== false
-          ? `<section class="section--tight"><div class="wrap"><div class="bundle">
-        <div><h2>${esc(b.title || "All-Exam Pass")}: ${esc(b.subtitle || "every exam, one payment")}</h2>
-          <ul>${String(b.points || "")
-            .split("\n")
-            .filter(Boolean)
-            .map((p) => `<li>${icon("check", 18)}<span>${esc(p)}</span></li>`)
-            .join("")}</ul></div>
-        <div class="bundle-buy"><span class="price">${fmtINR(b.price)}</span>${b.mrp > b.price ? `<s class="mrp">${fmtINR(b.mrp)}</s>` : ""}
-          ${bundleAction ? `<a class="btn btn-accent btn-block" style="margin-top:16px" href="${esc(bundleAction)}" target="_blank">${esc(b.buttonLabel || "Get the pass")}</a>` : `<button class="btn btn-accent btn-block" style="margin-top:16px" data-action="noLink">${esc(b.buttonLabel || "Get the pass")}</button>`}</div></div></div></section>`
-          : ""
-      }
       ${show.vision !== false ? VisionSection() : ""}
+      ${show.passes !== false ? PassSection() : ""}
       ${show.lead !== false ? `<section class="section--tight"><div class="wrap">${LeadBox()}</div></section>` : ""}
       ${show.faq !== false && faqList ? `<section class="section"><div class="wrap">${SectionHead(H.faqTitle || "Questions students ask")}<div class="faq">${faqList}</div></div></section>` : ""}`;
         }
@@ -2473,6 +2736,10 @@
           const includes = String(m.includes || "")
             .split(/\r?\n/)
             .filter(Boolean);
+          const unlocked = m.price > 0 && passCovers(m);
+          const passHint = unlocked
+            ? `<div class="pass-hint">${icon("check", 16)} Unlocked by your ${esc(user.pass.planName || "pass")}</div>`
+            : "";
           return `<section class="page-body wrap" style="padding-top:36px">
       <p class="crumbs"><a href="#/materials">Study material</a>${exam ? ` / <a href="#/materials?exam=${esc(exam.id)}">${esc(exam.name)}</a>` : ""}</p>
       <div class="detail"><div>
@@ -2482,17 +2749,27 @@
             : ""
         }<span class="cover-exam" style="position:relative;z-index:1">${esc(exam ? exam.short : "PDF")}</span><span class="cover-title" style="position:relative;z-index:1">${esc(m.title)}</span></div>
         <h1>${esc(m.title)}</h1>
-        <div class="m-meta"><span class="badge badge--blue">${esc(m.type)}</span><span class="badge">${esc(m.language)}</span>${m.pages ? `<span class="badge">${m.pages} pages</span>` : ""}</div>
+        <div class="m-meta"><span class="badge badge--blue">${esc(m.type)}</span><span class="badge">${esc(m.language)}</span>${m.pages ? `<span class="badge">${m.pages} pages</span>` : ""}${unlocked ? `<span class="badge badge--green">Unlocked</span>` : ""}</div>
         <div class="prose"><p>${esc(m.description)}</p>${includes.length ? `<h2>What is inside</h2><ul class="check-list">${includes.map((i) => `<li>${icon("check", 18)}<span>${esc(i)}</span></li>`).join("")}</ul>` : ""}</div>
         ${adSlot("detail-bottom")}</div>
-        <aside><div class="buy-card"><div class="m-foot">${priceBlock(m)}</div>${ActionButton(m)}
-          <p class="muted" style="margin-top:14px;font-size:.88rem">PDF format. Opens on phone, tablet and computer.</p></div>${adSlot("detail-side")}</aside></div>
+        <aside><div class="buy-card">${passHint}<div class="m-foot">${priceBlock(m)}</div>${ActionButton(m)}
+          <p class="muted" style="margin-top:14px;font-size:.88rem">PDF format. Opens on phone, tablet and computer.</p>${!(m.price > 0) && !user ? `<p class="muted" style="margin-top:8px;font-size:.82rem">A free account is required to download — it takes under 30 seconds.</p>` : ""}</div>${adSlot("detail-side")}</aside></div>
       ${related.length ? `<div style="margin-top:56px">${SectionHead("More for " + (exam ? exam.name : "this track"))}<div class="m-grid">${related.map((x) => MaterialCard(x, byId(exams))).join("")}</div></div>` : ""}</section>`;
         }
 
-        /* ---------- Account (purchases + invoices) ---------- */
+        function viewPasses() {
+          setMeta(`Passes | ${settings.siteName}`);
+          const P = resolvePasses();
+          return `<section class="page-head"><div class="wrap">
+              <h1>${esc(P.title || "All-Exam Pass")}</h1>
+              <p class="lead">${esc(P.subtitle || "One payment. Every exam, every new drop.")}</p>
+            </div></section>
+            <div class="wrap page-body">${PassSection() || EmptyState("No passes available right now", "Check back soon — we are finalising the plans.", "#/materials", "Browse study material")}</div>`;
+        }
+
         async function viewAccount() {
           if (!user) {
+            authNext = "#/account";
             location.hash = "#/login";
             return "";
           }
@@ -2507,6 +2784,21 @@
           }
 
           const token = userAuth._getToken();
+          const pass = user.pass || { active: false };
+          const hasPass = passActive();
+          const passCard = `<div class="callout" style="margin-bottom:18px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <div>
+              <b>${hasPass ? esc(pass.planName || "Pass") + " active" : "No active pass"}</b>
+              <div class="muted" style="font-size:.88rem">${
+                hasPass
+                  ? "Valid till " +
+                    esc(fmtDate(pass.expiresAt)) +
+                    " · covers all paid material while active"
+                  : "Buy a pass to unlock every paid pack in one go."
+              }</div>
+            </div>
+            <a class="btn ${hasPass ? "btn-ghost" : "btn-primary"} btn-sm" href="#/passes">${hasPass ? "Extend / change plan" : "See plans"}</a>
+          </div>`;
 
           const rows = orders.length
             ? orders
@@ -2551,6 +2843,7 @@
       <p class="lead">${esc(user.name || "")}${user.email ? " · " + esc(user.email) : ""}</p>
     </div></section>
     <section class="wrap page-body">
+      ${passCard}
       ${error ? `<div class="callout" style="margin-bottom:18px">${esc(error)}</div>` : ""}
       <div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;overflow:auto">
         <h2 style="margin-bottom:12px">Purchases &amp; downloads</h2>
@@ -2569,8 +2862,9 @@
     </section>`;
         }
 
-        function viewAuth(mode) {
+        function viewAuth(mode, query) {
           const up = mode === "signup";
+          authNext = safeNext(query && query.next);
           setMeta((up ? "Sign up" : "Log in") + ` | ${settings.siteName}`);
           return `<section class="wrap"><div class="login">
       <h1>${up ? "Create your account" : "Welcome back"}</h1>
@@ -2591,9 +2885,6 @@
           return `<section class="wrap page-body" style="padding-top:64px">${EmptyState("This page does not exist", "The link may be old or the item may have been removed.", "#/", "Go to home page")}</section>`;
         }
 
-        /* ============================================================
-           ADS RENDERER (AdSense + image banners)
-        ============================================================ */
         function normalizeAdSlot(v) {
           if (typeof v === "string") {
             return Object.assign({}, AD_SLOT_DEFAULTS, { slotId: v });
@@ -2652,8 +2943,9 @@
           [/^\/$/, () => viewHome()],
           [/^\/materials$/, (m, q) => viewMaterials(q)],
           [/^\/material\/([\w-]+)$/, (m) => viewMaterial(m[1])],
+          [/^\/passes$/, () => viewPasses()],
           [/^\/account$/, () => viewAccount()],
-          [/^\/(login|signup)$/, (m) => viewAuth(m[1])],
+          [/^\/(login|signup)$/, (m, q) => viewAuth(m[1], q)],
         ];
         function parseHash() {
           const [path, qs = ""] = (location.hash.slice(1) || "/").split("?");
@@ -2691,6 +2983,62 @@
           history.replaceState(null, "", "#/materials" + (qs ? "?" + qs : ""));
         }
 
+        async function downloadMaterial(id, btnEl) {
+          if (!user) {
+            authNext = "#/material/" + id;
+            location.hash = loginHref("#/material/" + id);
+            return;
+          }
+          const origHtml = btnEl ? btnEl.innerHTML : "";
+          if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = "Preparing…";
+          }
+          try {
+            const res = await fetch(
+              "/api/customer/materials/" + encodeURIComponent(id) + "/download",
+              {
+                headers: {
+                  authorization: "Bearer " + userAuth._getToken(),
+                },
+              },
+            );
+            if (res.status === 401) {
+              user = null;
+              userAuth._setToken("");
+              toast("Please log in again");
+              location.hash = loginHref("#/material/" + id);
+              return;
+            }
+            if (!res.ok) {
+              const d = await res.json().catch(() => ({}));
+              toast(d.error || "Download failed");
+              return;
+            }
+            const blob = await res.blob();
+            const cd = res.headers.get("content-disposition") || "";
+            const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+            const filename = match
+              ? decodeURIComponent(match[1])
+              : (id || "material") + ".pdf";
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+          } catch (e) {
+            toast(e.message || "Download failed");
+          } finally {
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.innerHTML = origHtml;
+            }
+          }
+        }
+
         const actions = {
           skip(el, e) {
             e.preventDefault();
@@ -2719,6 +3067,20 @@
           examSoon(el) {
             toast(el.dataset.name + " is coming soon.");
           },
+          download(el) {
+            const id = el.dataset.id;
+            downloadMaterial(id, el);
+          },
+          buyPass(el) {
+            const planId = el.dataset.plan;
+            if (!planId) return;
+            if (!user) {
+              authNext = "/pay.html?plan=" + encodeURIComponent(planId);
+              location.hash = loginHref(authNext);
+              return;
+            }
+            location.href = "/pay.html?plan=" + encodeURIComponent(planId);
+          },
           async signOut() {
             await userAuth.signOut();
             user = null;
@@ -2737,7 +3099,6 @@
           if (el && actions[el.dataset.action]) {
             actions[el.dataset.action](el, e);
           }
-          /* Close profile dropdown when clicking outside it */
           const menu = document.querySelector(".profile-menu");
           const dd = document.getElementById("profile-dropdown");
           if (dd && menu && !menu.contains(e.target)) {
@@ -2802,9 +3163,12 @@
                   ? await userAuth.signUp(name, email, password)
                   : await userAuth.signIn(email, password);
               user = u;
+              try {
+                const fresh = await userAuth.session();
+                if (fresh) user = fresh;
+              } catch (e) {}
               toast(mode === "signup" ? "Account created" : "Welcome back");
-              if (location.hash === "#/" || location.hash === "") renderRoute();
-              else location.hash = "#/";
+              navigateToNext();
             } catch (e) {
               toast(e.message || "Could not sign you in");
               if (btn) {
