@@ -287,10 +287,6 @@
         flex-direction: column;
         gap: 6px;
       }
-
-      /* ============================================================
-         NAVBAR — frosted glass pill + profile dropdown
-      ============================================================ */
       .site-header {
         position: sticky;
         top: 0;
@@ -392,8 +388,6 @@
         padding: 9px 14px;
         font-weight: 500;
       }
-
-      /* ---- profile dropdown ---- */
       .profile-menu {
         position: relative;
       }
@@ -520,7 +514,6 @@
       .profile-dropdown button.signout .ic {
         color: var(--red);
       }
-
       .menu-btn {
         display: none;
         margin-left: auto;
@@ -565,7 +558,6 @@
       .drawer-auth > * {
         flex: 1;
       }
-
       .is-home .site-header {
         margin-bottom: -80px;
       }
@@ -939,16 +931,8 @@
         font-size: clamp(1.6rem, 3.4vw, 2.4rem);
         margin-bottom: 16px;
       }
-      .bundle li {
-        display: flex;
-        gap: 10px;
-        align-items: flex-start;
-        margin-top: 8px;
+      .bundle p {
         color: #dce4ff;
-      }
-      .bundle li .ic {
-        color: var(--amber);
-        margin-top: 3px;
       }
       .bundle-buy {
         background: #fff;
@@ -957,14 +941,6 @@
         padding: 24px;
         text-align: center;
       }
-      .bundle-buy .price {
-        font-size: 2.2rem;
-        display: block;
-      }
-
-      /* ============================================================
-         PASSES — plan cards (monthly / yearly / custom)
-      ============================================================ */
       .pass-head {
         display: flex;
         align-items: end;
@@ -1049,10 +1025,6 @@
         font-weight: 600;
         font-size: 0.85rem;
       }
-
-      /* ============================================================
-         VISION — bold blue quote block (home page)
-      ============================================================ */
       .vision {
         position: relative;
         background: var(--blue);
@@ -1217,7 +1189,6 @@
         line-height: 1.5;
         margin: 0;
       }
-
       .lead-box {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -1548,7 +1519,119 @@
         padding: 14px 16px;
         font-size: 0.92rem;
       }
-
+      .house-popup-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+        display: none;
+        pointer-events: none;
+      }
+      .house-popup-backdrop.is-open {
+        display: block;
+        pointer-events: auto;
+      }
+      .house-popup {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -48%);
+        width: min(420px, calc(100vw - 32px));
+        background: #fff;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow:
+          0 30px 80px -20px rgba(22, 35, 59, 0.55),
+          0 0 0 1px rgba(22, 35, 59, 0.06);
+        opacity: 0;
+        transition:
+          opacity 0.25s ease,
+          transform 0.25s ease;
+      }
+      .house-popup-backdrop.is-open .house-popup {
+        opacity: 1;
+        transform: translate(-50%, -50%);
+      }
+      .house-popup__media {
+        aspect-ratio: 16/9;
+        background: var(--blue-tint);
+        background-size: cover;
+        background-position: center;
+        display: grid;
+        place-items: center;
+        color: var(--blue);
+        font-family: var(--font-head);
+        font-size: 2.4rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .house-popup__body {
+        padding: 22px 22px 18px;
+      }
+      .house-popup__title {
+        font-family: var(--font-head);
+        font-size: 1.35rem;
+        font-weight: 800;
+        line-height: 1.2;
+        letter-spacing: -0.015em;
+        margin: 0 0 6px;
+        color: var(--ink);
+      }
+      .house-popup__text {
+        font-size: 0.94rem;
+        color: var(--muted);
+        line-height: 1.5;
+        margin: 0 0 16px;
+      }
+      .house-popup__cta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 13px 18px;
+        border-radius: 10px;
+        background: var(--blue);
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.98rem;
+        border: 0;
+        cursor: pointer;
+        text-decoration: none;
+        font-family: inherit;
+      }
+      .house-popup__cta:hover {
+        background: var(--blue-dark);
+      }
+      .house-popup__skip {
+        display: block;
+        margin: 10px auto 0;
+        padding: 6px 12px;
+        background: none;
+        border: 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+        cursor: pointer;
+        text-decoration: underline;
+        font-family: inherit;
+      }
+      .house-popup__skip:hover {
+        color: var(--ink);
+      }
+      .house-popup__close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 0;
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--ink);
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        box-shadow: 0 2px 8px rgba(22, 35, 59, 0.15);
+      }
       @media (max-width: 1024px) {
         .hero-grid {
           grid-template-columns: 1fr;
@@ -1624,6 +1707,28 @@
         .vision-lede {
           margin-bottom: 36px;
         }
+        .house-popup {
+          top: auto;
+          bottom: 0;
+          left: 0;
+          transform: none;
+          width: 100%;
+          border-radius: 18px 18px 0 0;
+          max-height: 90dvh;
+          overflow-y: auto;
+        }
+        .house-popup-backdrop.is-open .house-popup {
+          transform: translateY(0);
+        }
+        .house-popup-backdrop:not(.is-open) .house-popup {
+          transform: translateY(20px);
+        }
+        .house-popup__title {
+          font-size: 1.15rem;
+        }
+        .rich-text-cols {
+          grid-template-columns: 1fr !important;
+        }
       }
       @media (max-width: 640px) {
         :root {
@@ -1683,7 +1788,6 @@
         .vision-title {
           font-size: 1.65rem;
         }
-
         .m-grid {
           grid-template-columns: 1fr 1fr;
           gap: 12px;
@@ -1718,10 +1822,6 @@
           gap: 4px;
         }
         .m-card .m-meta .badge {
-          font-size: 0.7rem;
-          padding: 2px 6px;
-        }
-        .m-card .badge--green {
           font-size: 0.7rem;
           padding: 2px 6px;
         }
@@ -1812,6 +1912,95 @@
           },
         ];
 
+        const DEFAULT_HERO = {
+          title: "Study material for your exam and your next career",
+          subtitle:
+            "Notes, e-books and previous year papers for government exams, with career tracks like Data Analyst on the way. All in one place.",
+          primaryCta: { label: "Browse study material", url: "#/materials" },
+          secondaryCta: { label: "Our vision", url: "/vision.html" },
+          jumpLabel: "Jump to your exam:",
+        };
+
+        const DEFAULT_BENEFITS = {
+          items: [
+            {
+              icon: "file",
+              title: "Opens on any phone",
+              text: "Light PDFs that need no special app.",
+            },
+            {
+              icon: "cap",
+              title: "Exams and careers",
+              text: "Government exams today, career skills next.",
+            },
+            {
+              icon: "gift",
+              title: "Free packs to start",
+              text: "Try free notes, then upgrade when you need more.",
+            },
+          ],
+        };
+
+        const DEFAULT_HOME_SECTIONS = {
+          sections: [
+            {
+              id: "s_tracks",
+              type: "tracks",
+              enabled: true,
+              order: 1,
+              data: { title: "Choose your path", subtitle: "" },
+            },
+            {
+              id: "s_featured",
+              type: "featured",
+              enabled: true,
+              order: 2,
+              data: { title: "Popular study material", subtitle: "", limit: 6 },
+            },
+          ],
+        };
+
+        const DEFAULT_VISION = {
+          label: "Our vision",
+          title: "One shelf for every exam",
+          titleEm: "— and every career after it.",
+          lede: "PrepShelf starts with clear, affordable study material for a focused set of government exams. We go deeper on what we have — roadmaps, question banks and document courses next — and build career tracks for the years after the exam.",
+          pillars: [
+            {
+              icon: "book",
+              title: "Clear over crowded",
+              text: "Short, structured notes. Every pack says what is inside before you decide.",
+            },
+            {
+              icon: "gift",
+              title: "Free to start",
+              text: "Each track has free packs, so you can try the material before you pay.",
+            },
+            {
+              icon: "cap",
+              title: "Depth, not sprawl",
+              text: "Fewer exams, deeper material. Roadmaps and question banks next.",
+            },
+          ],
+          roadmap: [
+            {
+              tag: "Now · Live",
+              title: "Study material",
+              text: "Notes, e-books and previous year papers. Free packs on every track.",
+            },
+            {
+              tag: "Live",
+              title: "Career tracks",
+              text: "Data Analyst is live. Software, Marketing, Finance, Data Science and Cloud are next.",
+            },
+            {
+              tag: "Next",
+              title: "Roadmaps & question banks",
+              text: "Structured study paths and topic-wise practice for each exam.",
+            },
+          ],
+        };
+
         const DEFAULT_SETTINGS = {
           siteName: "PrepShelf",
           tagline: "Study material for government exams and career prep.",
@@ -1846,6 +2035,17 @@
               "detail-bottom": Object.assign({}, AD_SLOT_DEFAULTS),
             },
           },
+          popupAd: {
+            enabled: false,
+            title: "Get the All-Exam Pass",
+            text: "One payment. Every paid pack. Monthly and yearly plans.",
+            image: "",
+            ctaLabel: "See passes",
+            ctaUrl: "#/passes",
+            delaySeconds: 3,
+            frequency: "session",
+            skipIfPassActive: true,
+          },
           google: { clientId: "" },
           home: {
             tracksTitle: "Choose your path",
@@ -1867,6 +2067,10 @@
             },
           },
           materialsPage: { title: "Study material", text: "" },
+          hero: DEFAULT_HERO,
+          benefits: DEFAULT_BENEFITS,
+          homeSections: DEFAULT_HOME_SECTIONS,
+          vision: DEFAULT_VISION,
         };
 
         const $ = (s, r) => (r || document).querySelector(s);
@@ -1897,7 +2101,7 @@
           );
         const safeUrl = (u) => {
           const v = String(u || "").trim();
-          return /^(https?:\/\/|mailto:|tel:|\/)/i.test(v) ? v : "";
+          return /^(https?:\/\/|mailto:|tel:|\/|#\/)/i.test(v) ? v : "";
         };
         const fmtINR = (n) => "\u20B9" + Number(n || 0).toLocaleString("en-IN");
         const discount = (m) =>
@@ -1950,12 +2154,7 @@
           `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ""}</svg>`;
 
         const GOOGLE_ICON =
-          '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">' +
-          '<path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-2.8-.4-4.1H24v7.5h12c-.2 2-1.5 5-4.4 7l-.1.2 6.4 4.9.4.1c4.1-3.7 6.8-9.3 6.8-15.6z"/>' +
-          '<path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-6.9-5.3c-1.9 1.3-4.4 2.2-7.6 2.2-5.8 0-10.7-3.8-12.4-9.1l-.2.1-6.7 5.2-.1.2C8.2 41 15.5 46 24 46z"/>' +
-          '<path fill="#FBBC05" d="M11.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.7-4.5v-.2L4.7 14l-.2.1A22 22 0 0 0 2 24c0 3.6.9 6.9 2.5 9.9l7.1-5.4z"/>' +
-          '<path fill="#EA4335" d="M24 10.1c4.1 0 6.9 1.8 8.5 3.3l6.2-6.1C34.9 3.9 29.9 2 24 2 15.5 2 8.2 7 4.5 14.1l7.1 5.4C13.3 13.9 18.2 10.1 24 10.1z"/>' +
-          "</svg>";
+          '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-2.8-.4-4.1H24v7.5h12c-.2 2-1.5 5-4.4 7l-.1.2 6.4 4.9.4.1c4.1-3.7 6.8-9.3 6.8-15.6z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-6.9-5.3c-1.9 1.3-4.4 2.2-7.6 2.2-5.8 0-10.7-3.8-12.4-9.1l-.2.1-6.7 5.2-.1.2C8.2 41 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.7-4.5v-.2L4.7 14l-.2.1A22 22 0 0 0 2 24c0 3.6.9 6.9 2.5 9.9l7.1-5.4z"/><path fill="#EA4335" d="M24 10.1c4.1 0 6.9 1.8 8.5 3.3l6.2-6.1C34.9 3.9 29.9 2 24 2 15.5 2 8.2 7 4.5 14.1l7.1 5.4C13.3 13.9 18.2 10.1 24 10.1z"/></svg>';
 
         let toastTimer;
         function toast(msg) {
@@ -1993,8 +2192,16 @@
             if (!r.ok) throw 0;
             const s = await r.json();
             settings = deepMerge(clone(DEFAULT_SETTINGS), s || {});
+            if (
+              !settings.homeSections ||
+              !Array.isArray(settings.homeSections.sections) ||
+              !settings.homeSections.sections.length
+            ) {
+              settings.homeSections = legacyToSections(settings);
+            }
           } catch (e) {
             settings = clone(DEFAULT_SETTINGS);
+            settings.homeSections = legacyToSections(settings);
           }
         }
         async function loadExams() {
@@ -2015,6 +2222,46 @@
           } catch (e) {
             return [];
           }
+        }
+
+        function legacyToSections(s) {
+          const show = (s.home && s.home.show) || {};
+          const H = s.home || {};
+          const out = [];
+          if (show.tracks !== false)
+            out.push({
+              id: "s_tracks",
+              type: "tracks",
+              enabled: true,
+              order: 1,
+              data: {
+                title: H.tracksTitle || "Choose your path",
+                subtitle: H.tracksText || "",
+              },
+            });
+          if (show.featured !== false)
+            out.push({
+              id: "s_featured",
+              type: "featured",
+              enabled: true,
+              order: 2,
+              data: {
+                title: H.featuredTitle || "Popular study material",
+                subtitle: H.featuredText || "",
+                limit: 6,
+              },
+            });
+          return { sections: out };
+        }
+
+        function getHomeSections() {
+          const arr = settings.homeSections && settings.homeSections.sections;
+          if (!Array.isArray(arr) || !arr.length)
+            return legacyToSections(settings).sections;
+          return arr
+            .filter((s) => s && s.enabled !== false && s.type)
+            .slice()
+            .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
         }
 
         function resolvePasses() {
@@ -2066,7 +2313,6 @@
             .slice()
             .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
         }
-
         function passActive() {
           if (!user || !user.pass || !user.pass.active) return false;
           const exp = new Date(user.pass.expiresAt).getTime();
@@ -2087,7 +2333,6 @@
 
         const CUSTOMER_TOKEN_KEY = "ps_customer_token";
         const userAuth = {
-          enabled: true,
           _getToken() {
             try {
               return localStorage.getItem(CUSTOMER_TOKEN_KEY) || "";
@@ -2177,7 +2422,6 @@
 
         const GIS_SRC = "https://accounts.google.com/gsi/client";
         let gisPromise = null;
-
         function loadGis() {
           if (window.google && window.google.accounts) return Promise.resolve();
           if (gisPromise) return gisPromise;
@@ -2206,12 +2450,10 @@
           });
           return gisPromise;
         }
-
         function googleClientId() {
           const g = (settings && settings.google) || {};
           return String(g.clientId || "").trim();
         }
-
         function googleFallbackButton() {
           return (
             '<button type="button" class="g-btn" data-action="google-help">' +
@@ -2219,7 +2461,6 @@
             " Continue with Google</button>"
           );
         }
-
         function mountGoogle() {
           const slot = document.getElementById("g-slot");
           if (!slot) return;
@@ -2260,7 +2501,6 @@
               slot.innerHTML = googleFallbackButton();
             });
         }
-
         function navigateToNext() {
           const next = safeNext(authNext);
           authNext = "#/";
@@ -2271,7 +2511,6 @@
           if (location.hash === next) renderRoute();
           else location.hash = next;
         }
-
         async function handleGoogleCredential(resp) {
           const cred = resp && resp.credential;
           if (!cred) return toast("Google sign-in was cancelled");
@@ -2299,10 +2538,6 @@
         const Logo = () =>
           `<a class="logo" href="#/" aria-label="${esc(settings.siteName)} home"><span class="logo-mark">${icon("book", 16)}</span>${esc(settings.siteName)}</a>`;
 
-        /* ============================================================
-           PATCH 2 — "Passes" removed from navbar.
-           The #/passes route still works (viewPasses + ROUTES unchanged).
-        ============================================================ */
         const NAV = [
           { href: "#/", label: "Home", match: (p) => p === "/" },
           {
@@ -2322,10 +2557,8 @@
             (n) =>
               `<a href="${n.href}" class="${n.match(path) ? "is-current" : ""}">${n.label}</a>`,
           ).join("");
-
           const displayName = user ? user.name || user.email || "Account" : "";
           const hasPass = passActive();
-
           const bar = user
             ? `<div class="profile-menu">
                  <button type="button" class="profile-trigger" data-action="toggleProfile" aria-expanded="false" aria-haspopup="true">
@@ -2346,17 +2579,16 @@
                  </div>
                </div>`
             : `<a class="nav-link-btn" href="${loginHref("#/")}">Log in</a><a class="btn btn-dark" href="#/signup">Sign up</a>`;
-
           const drawer = user
             ? `<a class="btn btn-ghost" href="#/account">My account</a><button class="btn btn-ghost" data-action="signOut">Sign out</button>`
             : `<a class="btn btn-ghost" href="${loginHref("#/")}">Log in</a><a class="btn btn-dark" href="#/signup">Sign up</a>`;
-
           return `<div class="wrap"><div class="nav glass">${Logo()}
       <nav class="nav-links" aria-label="Main">${links}</nav>
       <div class="nav-auth">${bar}</div>
       <button class="menu-btn" data-action="toggleNav" aria-label="Open menu">${icon("menu", 22)}</button></div>
       <div class="drawer glass" id="drawer">${links}<div class="drawer-auth">${drawer}</div></div></div>`;
         }
+
         const examGroup = (e) => e.group || GOV_GROUP;
         function examHref(e) {
           const l = String(e.link || "").trim();
@@ -2448,52 +2680,6 @@
       ${groups.map((g) => `<button class="chip ${group === g ? "is-active" : ""}" data-action="examGroup" data-group="${esc(g)}">${esc(g)}</button>`).join("")}</div>
       <div class="exam-grid">${shown.map((e) => ExamTile(e, counts)).join("")}</div>`;
         }
-        function VisionSection() {
-          return `<section class="vision"><div class="wrap"><div class="vision-inner">
-        <div class="vision-label"><span>Our vision</span></div>
-        <h2 class="vision-title">One shelf for every exam <em>— and every career after it.</em></h2>
-        <p class="vision-lede">
-          PrepShelf starts with clear, affordable study material for a focused
-          set of government exams. We go deeper on what we have — roadmaps,
-          question banks and document courses next — and build career tracks
-          for the years after the exam.
-        </p>
-        <div class="vision-pillars">
-          <div class="vision-pillar">
-            <span class="vision-pillar-icon">${icon("book", 20)}</span>
-            <b>Clear over crowded</b>
-            <span class="vision-pillar-text">Short, structured notes. Every pack says what is inside before you decide.</span>
-          </div>
-          <div class="vision-pillar">
-            <span class="vision-pillar-icon">${icon("gift", 20)}</span>
-            <b>Free to start</b>
-            <span class="vision-pillar-text">Each track has free packs, so you can try the material before you pay.</span>
-          </div>
-          <div class="vision-pillar">
-            <span class="vision-pillar-icon">${icon("cap", 20)}</span>
-            <b>Depth, not sprawl</b>
-            <span class="vision-pillar-text">Fewer exams, deeper material. Roadmaps and question banks next.</span>
-          </div>
-        </div>
-        <ol class="vision-road">
-          <li class="vision-road-item is-now">
-            <span class="vision-road-tag">Now · Live</span>
-            <b>Study material</b>
-            <p>Notes, e-books and previous year papers. Free packs on every track.</p>
-          </li>
-          <li class="vision-road-item">
-            <span class="vision-road-tag">Live</span>
-            <b>Career tracks</b>
-            <p>Data Analyst is live. Software, Marketing, Finance, Data Science and Cloud are next.</p>
-          </li>
-          <li class="vision-road-item">
-            <span class="vision-road-tag">Next</span>
-            <b>Roadmaps &amp; question banks</b>
-            <p>Structured study paths and topic-wise practice for each exam.</p>
-          </li>
-        </ol>
-      </div></div></section>`;
-        }
         const EmptyState = (title, text, href, cta) =>
           `<div class="empty"><h3>${esc(title)}</h3><p>${esc(text)}</p>${href ? `<a class="btn btn-ghost" href="${href}">${esc(cta)}</a>` : ""}</div>`;
         const SectionHead = (title, sub, href, cta) =>
@@ -2505,6 +2691,175 @@
       <form data-form="lead" class="lead-form"><input class="input" name="contact" required placeholder="Email or WhatsApp number">
         <button class="btn btn-primary" type="submit">Notify me</button></form></div>`;
         };
+
+        /* ============================================================
+           DYNAMIC SECTION RENDERERS
+        ============================================================ */
+        function renderTracksSection(data, ctx) {
+          const title = (data && data.title) || "Choose your path";
+          const subtitle = (data && data.subtitle) || "";
+          return `<section class="section" style="padding-top:24px"><div class="wrap">
+        ${SectionHead(title, subtitle)}
+        <div id="exam-explorer">${ExamExplorer()}</div></div></section>`;
+        }
+
+        function renderFeaturedSection(data, ctx) {
+          const title = (data && data.title) || "Popular study material";
+          const subtitle = (data && data.subtitle) || "";
+          const limit = Number((data && data.limit) || 6);
+          const rows = ctx.materials.filter((m) => m.featured).slice(0, limit);
+          if (!rows.length) return "";
+          return `<section class="section" style="padding-top:8px"><div class="wrap">
+        ${SectionHead(title, subtitle, "#/materials", "View all material")}
+        <div class="m-grid">${rows.map((m) => MaterialCard(m, ctx.examsById)).join("")}</div>
+        ${adSlot("home-mid")}</div></section>`;
+        }
+
+        /* NEW: custom product playlist — hand-picked by admin, any mix */
+        function renderCustomSection(data, ctx) {
+          const title = (data && data.title) || "Picked for you";
+          const subtitle = (data && data.subtitle) || "";
+          const limit = Number((data && data.limit) || 8);
+          const picked = Array.isArray(data && data.productIds)
+            ? data.productIds
+            : [];
+          if (!picked.length) return "";
+          const map = {};
+          ctx.materials.forEach((m) => {
+            map[m.id] = m;
+          });
+          const rows = picked
+            .map((id) => map[id])
+            .filter(Boolean)
+            .slice(0, limit);
+          if (!rows.length) return "";
+          return `<section class="section" style="padding-top:8px"><div class="wrap">
+        ${SectionHead(title, subtitle, "#/materials", "View all material")}
+        <div class="m-grid">${rows.map((m) => MaterialCard(m, ctx.examsById)).join("")}</div>
+      </div></section>`;
+        }
+
+        function renderMaterialGridSection(data, ctx) {
+          const title = (data && data.title) || "Material";
+          const subtitle = (data && data.subtitle) || "";
+          const limit = Number((data && data.limit) || 6);
+          const filter = (data && data.filter) || {};
+          let rows = ctx.materials.slice();
+          if (filter.type) rows = rows.filter((m) => m.type === filter.type);
+          if (filter.exam) rows = rows.filter((m) => m.exam === filter.exam);
+          if (filter.price === "free")
+            rows = rows.filter((m) => !(m.price > 0));
+          if (filter.price === "paid") rows = rows.filter((m) => m.price > 0);
+          const sort = (data && data.sort) || "featured";
+          if (sort === "newest")
+            rows.sort((a, b) =>
+              String(b.createdAt || "").localeCompare(
+                String(a.createdAt || ""),
+              ),
+            );
+          else if (sort === "low") rows.sort((a, b) => a.price - b.price);
+          else if (sort === "high") rows.sort((a, b) => b.price - a.price);
+          else rows.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+          rows = rows.slice(0, limit);
+          if (!rows.length) return "";
+          return `<section class="section" style="padding-top:8px"><div class="wrap">
+        ${SectionHead(title, subtitle, "#/materials", "View all material")}
+        <div class="m-grid">${rows.map((m) => MaterialCard(m, ctx.examsById)).join("")}</div>
+        </div></section>`;
+        }
+
+        function renderCtaSection(data) {
+          const theme = (data && data.theme) === "amber" ? "amber" : "blue";
+          const title = (data && data.title) || "";
+          const text = (data && data.text) || "";
+          const label = (data && data.ctaLabel) || "Learn more";
+          const url = safeUrl((data && data.ctaUrl) || "#/materials");
+          if (theme === "amber") {
+            return `<section class="section--tight"><div class="wrap"><div class="lead-box">
+          <div><h2>${esc(title)}</h2><p class="muted">${esc(text)}</p></div>
+          <div>${url ? `<a class="btn btn-primary" href="${esc(url)}">${esc(label)}</a>` : ""}</div>
+        </div></div></section>`;
+          }
+          return `<section class="section--tight"><div class="wrap"><div class="bundle">
+          <div><h2>${esc(title)}</h2><p>${esc(text)}</p></div>
+          <div class="bundle-buy">${url ? `<a class="btn btn-accent btn-block" href="${esc(url)}">${esc(label)}</a>` : ""}</div>
+        </div></div></section>`;
+        }
+
+        function renderRichTextSection(data) {
+          const title = (data && data.title) || "";
+          const body = (data && data.body) || "";
+          const imageUrl = safeUrl((data && data.imageUrl) || "");
+          const imageSide =
+            (data && data.imageSide) === "left" ? "left" : "right";
+          const ctaLabel = (data && data.ctaLabel) || "";
+          const ctaUrl = safeUrl((data && data.ctaUrl) || "");
+          const textBlock = `<div>
+        <h2 style="font-size:clamp(1.4rem,3vw,2rem);margin-bottom:12px;font-family:var(--font-head);font-weight:700">${esc(title)}</h2>
+        ${body ? `<div class="prose" style="font-size:1rem;line-height:1.65;color:#34415a"><p>${esc(body).replace(/\n/g, "<br>")}</p></div>` : ""}
+        ${ctaUrl && ctaLabel ? `<div style="margin-top:16px"><a class="btn btn-primary" href="${esc(ctaUrl)}">${esc(ctaLabel)}</a></div>` : ""}
+      </div>`;
+          const imgBlock = imageUrl
+            ? `<div><img src="${esc(imageUrl)}" alt="" loading="lazy" style="width:100%;border-radius:16px;display:block"></div>`
+            : "";
+          const columns = imgBlock
+            ? `<div class="rich-text-cols" style="display:grid;grid-template-columns:${imageSide === "left" ? "1fr 1.4fr" : "1.4fr 1fr"};gap:32px;align-items:center">${imageSide === "left" ? imgBlock + textBlock : textBlock + imgBlock}</div>`
+            : textBlock;
+          return `<section class="section"><div class="wrap">${columns}</div></section>`;
+        }
+
+        function renderSection(section, ctx) {
+          switch (section.type) {
+            case "tracks":
+              return renderTracksSection(section.data, ctx);
+            case "featured":
+              return renderFeaturedSection(section.data, ctx);
+            case "custom":
+              return renderCustomSection(section.data, ctx);
+            case "materialGrid":
+              return renderMaterialGridSection(section.data, ctx);
+            case "cta":
+              return renderCtaSection(section.data);
+            case "richText":
+              return renderRichTextSection(section.data);
+            default:
+              return "";
+          }
+        }
+
+        /* ============================================================
+           FIXED SECTIONS
+        ============================================================ */
+        function VisionSection() {
+          const V = settings.vision || DEFAULT_VISION;
+          const pillars = (V.pillars || [])
+            .map(
+              (p) => `
+        <div class="vision-pillar">
+          <span class="vision-pillar-icon">${icon(p.icon || "book", 20)}</span>
+          <b>${esc(p.title || "")}</b>
+          <span class="vision-pillar-text">${esc(p.text || "")}</span>
+        </div>`,
+            )
+            .join("");
+          const roadmap = (V.roadmap || [])
+            .map(
+              (r, i) => `
+        <li class="vision-road-item${i === 0 ? " is-now" : ""}">
+          <span class="vision-road-tag">${esc(r.tag || "")}</span>
+          <b>${esc(r.title || "")}</b>
+          <p>${esc(r.text || "")}</p>
+        </li>`,
+            )
+            .join("");
+          return `<section class="vision"><div class="wrap"><div class="vision-inner">
+        <div class="vision-label"><span>${esc(V.label || "Our vision")}</span></div>
+        <h2 class="vision-title">${esc(V.title || "")} ${V.titleEm ? `<em>${esc(V.titleEm)}</em>` : ""}</h2>
+        <p class="vision-lede">${esc(V.lede || "")}</p>
+        <div class="vision-pillars">${pillars}</div>
+        <ol class="vision-road">${roadmap}</ol>
+      </div></div></section>`;
+        }
 
         function PlanCard(p) {
           const live = passActive() && user.pass.planId === p.id;
@@ -2549,7 +2904,6 @@
         function ActionButton(m) {
           if (m.price > 0 && passCovers(m))
             return `<button class="btn btn-primary btn-block" data-action="download" data-id="${esc(m.id)}">${icon("download")} Download with your pass</button>`;
-
           if (m.price > 0) {
             if (!user)
               return `<a class="btn btn-accent btn-block" href="${loginHref("/pay.html?id=" + encodeURIComponent(m.id))}">${icon("arrow")} Log in to buy ${fmtINR(m.price)}</a>`;
@@ -2557,10 +2911,8 @@
             const href = ext || "/pay.html?id=" + encodeURIComponent(m.id);
             return `<a class="btn btn-accent btn-block" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ""}>${icon("arrow")} Buy for ${fmtINR(m.price)}</a>`;
           }
-
           if (!user)
             return `<a class="btn btn-primary btn-block" href="${loginHref("#/material/" + m.id)}">${icon("lock")} Log in to download free</a>`;
-
           return `<button class="btn btn-primary btn-block" data-action="download" data-id="${esc(m.id)}">${icon("download")} Download free PDF</button>`;
         }
 
@@ -2580,11 +2932,6 @@
           setMeta(
             `${settings.siteName} | Study material for government exams and career prep`,
           );
-          const featured = (
-            materials.filter((m) => m.featured).length
-              ? materials.filter((m) => m.featured)
-              : materials
-          ).slice(0, 6);
           const counts = { materials: materialCounts(materials) };
           const live = exams.filter((e) => e.status !== "soon");
           const soon = exams.length - live.length;
@@ -2592,12 +2939,21 @@
           const examsById = byId(exams);
           const H = settings.home || {};
           const show = H.show || {};
+          const hero = settings.hero || DEFAULT_HERO;
+          const benefitItems =
+            (settings.benefits && settings.benefits.items) ||
+            DEFAULT_BENEFITS.items;
+          const sections = getHomeSections();
+          const ctx = { materials, exams, examsById, live, soon };
+
           const faqList = (H.faq || [])
             .map(
               (x) =>
                 `<details><summary>${esc(x.q || "")}</summary><p>${esc(x.a || "")}</p></details>`,
             )
             .join("");
+
+          const heroBooks = materials.filter((m) => m.featured).slice(0, 3);
           const passPlansList = enabledPlans();
           const hasActive = passActive();
           const heroChip = passPlansList.length
@@ -2606,10 +2962,13 @@
 
           return `
       <section class="hero"><div class="wrap hero-grid">
-        <div><h1>Study material for your exam and your next career</h1>
-          <p class="lead">Notes, e-books and previous year papers for government exams, with career tracks like Data Analyst on the way. All in one place.</p>
-          <div class="hero-cta"><a class="btn btn-primary btn-lg" href="#/materials">Browse study material</a><a class="btn btn-ghost btn-lg" href="/vision.html">Our vision</a></div>
-          <div class="hero-popular"><span>Jump to your exam:</span>${live
+        <div><h1>${esc(hero.title || "")}</h1>
+          <p class="lead">${esc(hero.subtitle || "")}</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="${esc(safeUrl(hero.primaryCta && hero.primaryCta.url) || "#/materials")}">${esc((hero.primaryCta && hero.primaryCta.label) || "Browse study material")}</a>
+            <a class="btn btn-ghost btn-lg" href="${esc(safeUrl(hero.secondaryCta && hero.secondaryCta.url) || "/vision.html")}">${esc((hero.secondaryCta && hero.secondaryCta.label) || "Our vision")}</a>
+          </div>
+          <div class="hero-popular"><span>${esc(hero.jumpLabel || "Jump to your exam:")}</span>${live
             .slice(0, 5)
             .map(
               (e) =>
@@ -2617,8 +2976,7 @@
             )
             .join("")}</div></div>
         <div class="hero-visual">
-          ${featured
-            .slice(0, 3)
+          ${heroBooks
             .map((m, i) => {
               const e = examsById[m.exam];
               return `<a class="hero-book hb-${i}" href="#/material/${esc(m.id)}" style="${tint(e ? e.hue : 220)}">
@@ -2629,23 +2987,9 @@
           ${heroChip}
         </div></div></section>
       <div class="wrap benefits">
-        <div class="benefit"><span class="ico">${icon("file", 20)}</span><div><b>Opens on any phone</b><span>Light PDFs that need no special app.</span></div></div>
-        <div class="benefit"><span class="ico">${icon("cap", 20)}</span><div><b>Exams and careers</b><span>Government exams today, career skills next.</span></div></div>
-        <div class="benefit"><span class="ico">${icon("gift", 20)}</span><div><b>Free packs to start</b><span>Try free notes, then upgrade when you need more.</span></div></div></div>
-      ${
-        show.tracks !== false
-          ? `<section class="section" style="padding-top:24px"><div class="wrap">
-        ${SectionHead(H.tracksTitle || "Choose your path", H.tracksText || "")}
-        <div id="exam-explorer">${ExamExplorer()}</div></div></section>`
-          : ""
-      }
-      ${
-        show.featured !== false
-          ? `<section class="section" style="padding-top:8px"><div class="wrap">
-        ${SectionHead(H.featuredTitle || "Popular study material", H.featuredText || "", "#/materials", "View all material")}
-        <div class="m-grid">${featured.map((m) => MaterialCard(m, examsById)).join("")}</div>${adSlot("home-mid")}</div></section>`
-          : ""
-      }
+        ${benefitItems.map((b) => `<div class="benefit"><span class="ico">${icon(b.icon || "file", 20)}</span><div><b>${esc(b.title || "")}</b><span>${esc(b.text || "")}</span></div></div>`).join("")}
+      </div>
+      ${sections.map((s) => renderSection(s, ctx)).join("")}
       ${show.vision !== false ? VisionSection() : ""}
       ${show.passes !== false ? PassSection() : ""}
       ${show.lead !== false ? `<section class="section--tight"><div class="wrap">${LeadBox()}</div></section>` : ""}
@@ -2743,11 +3087,7 @@
           return `<section class="page-body wrap" style="padding-top:36px">
       <p class="crumbs"><a href="#/materials">Study material</a>${exam ? ` / <a href="#/materials?exam=${esc(exam.id)}">${esc(exam.name)}</a>` : ""}</p>
       <div class="detail"><div>
-        <div class="cover cover--lg" style="${tint(exam ? exam.hue : 220)}">${
-          m.thumbnailUrl
-            ? `<img src="${esc(m.thumbnailUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85">`
-            : ""
-        }<span class="cover-exam" style="position:relative;z-index:1">${esc(exam ? exam.short : "PDF")}</span><span class="cover-title" style="position:relative;z-index:1">${esc(m.title)}</span></div>
+        <div class="cover cover--lg" style="${tint(exam ? exam.hue : 220)}">${m.thumbnailUrl ? `<img src="${esc(m.thumbnailUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85">` : ""}<span class="cover-exam" style="position:relative;z-index:1">${esc(exam ? exam.short : "PDF")}</span><span class="cover-title" style="position:relative;z-index:1">${esc(m.title)}</span></div>
         <h1>${esc(m.title)}</h1>
         <div class="m-meta"><span class="badge badge--blue">${esc(m.type)}</span><span class="badge">${esc(m.language)}</span>${m.pages ? `<span class="badge">${m.pages} pages</span>` : ""}${unlocked ? `<span class="badge badge--green">Unlocked</span>` : ""}</div>
         <div class="prose"><p>${esc(m.description)}</p>${includes.length ? `<h2>What is inside</h2><ul class="check-list">${includes.map((i) => `<li>${icon("check", 18)}<span>${esc(i)}</span></li>`).join("")}</ul>` : ""}</div>
@@ -2760,13 +3100,9 @@
         function viewPasses() {
           setMeta(`Passes | ${settings.siteName}`);
           const P = resolvePasses();
-          return `<section class="page-head"><div class="wrap">
-              <h1>${esc(P.title || "All-Exam Pass")}</h1>
-              <p class="lead">${esc(P.subtitle || "One payment. Every exam, every new drop.")}</p>
-            </div></section>
+          return `<section class="page-head"><div class="wrap"><h1>${esc(P.title || "All-Exam Pass")}</h1><p class="lead">${esc(P.subtitle || "One payment. Every exam, every new drop.")}</p></div></section>
             <div class="wrap page-body">${PassSection() || EmptyState("No passes available right now", "Check back soon — we are finalising the plans.", "#/materials", "Browse study material")}</div>`;
         }
-
         async function viewAccount() {
           if (!user) {
             authNext = "#/account";
@@ -2774,7 +3110,6 @@
             return "";
           }
           setMeta(`My account | ${settings.siteName}`);
-
           let orders = [];
           let error = "";
           try {
@@ -2782,24 +3117,15 @@
           } catch (e) {
             error = e.message || "Could not load your purchases.";
           }
-
           const token = userAuth._getToken();
           const pass = user.pass || { active: false };
           const hasPass = passActive();
           const passCard = `<div class="callout" style="margin-bottom:18px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-            <div>
-              <b>${hasPass ? esc(pass.planName || "Pass") + " active" : "No active pass"}</b>
-              <div class="muted" style="font-size:.88rem">${
-                hasPass
-                  ? "Valid till " +
-                    esc(fmtDate(pass.expiresAt)) +
-                    " · covers all paid material while active"
-                  : "Buy a pass to unlock every paid pack in one go."
-              }</div>
+            <div><b>${hasPass ? esc(pass.planName || "Pass") + " active" : "No active pass"}</b>
+              <div class="muted" style="font-size:.88rem">${hasPass ? "Valid till " + esc(fmtDate(pass.expiresAt)) + " · covers all paid material while active" : "Buy a pass to unlock every paid pack in one go."}</div>
             </div>
             <a class="btn ${hasPass ? "btn-ghost" : "btn-primary"} btn-sm" href="#/passes">${hasPass ? "Extend / change plan" : "See plans"}</a>
           </div>`;
-
           const rows = orders.length
             ? orders
                 .map((o) => {
@@ -2823,10 +3149,7 @@
                     .filter(Boolean)
                     .join(" ");
                   return `<tr>
-          <td style="padding:12px;border-bottom:1px solid var(--line)">
-            <b>${esc(o.materialTitle || o.materialId || "—")}</b>
-            <div class="muted" style="font-size:.8rem">${esc(o.orderId || o.id)}</div>
-          </td>
+          <td style="padding:12px;border-bottom:1px solid var(--line)"><b>${esc(o.materialTitle || o.materialId || "—")}</b><div class="muted" style="font-size:.8rem">${esc(o.orderId || o.id)}</div></td>
           <td style="padding:12px;border-bottom:1px solid var(--line)">${esc(fmtDate(o.paidAt || o.createdAt))}</td>
           <td style="padding:12px;border-bottom:1px solid var(--line)">${amount > 0 ? fmtINR(amount) : "Free"}</td>
           <td style="padding:12px;border-bottom:1px solid var(--line)">${esc(status)}</td>
@@ -2834,14 +3157,8 @@
         </tr>`;
                 })
                 .join("")
-            : `<tr><td colspan="5" style="padding:32px;text-align:center;color:var(--muted)">
-         No purchases yet. <a href="#/materials" style="color:var(--blue);font-weight:600">Browse study material</a>.
-       </td></tr>`;
-
-          return `<section class="page-head"><div class="wrap">
-      <h1>My account</h1>
-      <p class="lead">${esc(user.name || "")}${user.email ? " · " + esc(user.email) : ""}</p>
-    </div></section>
+            : `<tr><td colspan="5" style="padding:32px;text-align:center;color:var(--muted)">No purchases yet. <a href="#/materials" style="color:var(--blue);font-weight:600">Browse study material</a>.</td></tr>`;
+          return `<section class="page-head"><div class="wrap"><h1>My account</h1><p class="lead">${esc(user.name || "")}${user.email ? " · " + esc(user.email) : ""}</p></div></section>
     <section class="wrap page-body">
       ${passCard}
       ${error ? `<div class="callout" style="margin-bottom:18px">${esc(error)}</div>` : ""}
@@ -2861,7 +3178,6 @@
       <p style="margin-top:18px"><button class="btn btn-ghost" data-action="signOut">Sign out</button></p>
     </section>`;
         }
-
         function viewAuth(mode, query) {
           const up = mode === "signup";
           authNext = safeNext(query && query.next);
@@ -2886,9 +3202,8 @@
         }
 
         function normalizeAdSlot(v) {
-          if (typeof v === "string") {
+          if (typeof v === "string")
             return Object.assign({}, AD_SLOT_DEFAULTS, { slotId: v });
-          }
           return Object.assign({}, AD_SLOT_DEFAULTS, v || {});
         }
         function ensureAdsense(clientId) {
@@ -2907,7 +3222,6 @@
             const slot = normalizeAdSlot(a.slots && a.slots[el.dataset.ad]);
             el.classList.remove("ad--placeholder");
             el.innerHTML = "";
-
             if (slot.image) {
               const size =
                 slot.width && slot.height
@@ -2920,7 +3234,6 @@
                 : img;
               return;
             }
-
             if (a.enabled && a.clientId && slot.slotId) {
               ensureAdsense(a.clientId);
               el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${esc(a.clientId)}" data-ad-slot="${esc(slot.slotId)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
@@ -2929,7 +3242,6 @@
               } catch (e) {}
               return;
             }
-
             if (a.placeholders) {
               el.classList.add("ad--placeholder");
               el.textContent = "Ad space: " + el.dataset.ad;
@@ -2939,6 +3251,87 @@
           });
         }
 
+        /* ============================================================
+           POPUP AD
+        ============================================================ */
+        const POPUP_DISMISSED_KEY = "ps_popup_dismissed";
+        function popupWasDismissed() {
+          try {
+            const freq =
+              (settings.popupAd && settings.popupAd.frequency) || "session";
+            const raw = sessionStorage.getItem(POPUP_DISMISSED_KEY) || "";
+            if (!raw) return false;
+            const ts = Number(raw) || 0;
+            if (freq === "session") return true;
+            if (freq === "day") return Date.now() - ts < 864e5;
+            if (freq === "week") return Date.now() - ts < 6048e5;
+            return false;
+          } catch (e) {
+            return false;
+          }
+        }
+        function dismissPopup() {
+          try {
+            sessionStorage.setItem(POPUP_DISMISSED_KEY, String(Date.now()));
+          } catch (e) {}
+          const bd = document.getElementById("house-popup-backdrop");
+          if (bd) {
+            bd.classList.remove("is-open");
+            setTimeout(() => bd.remove(), 250);
+          }
+        }
+        function mountPopupAd() {
+          const p = settings.popupAd;
+          if (!p || !p.enabled || !p.ctaUrl) return;
+          const path = location.hash.split("?")[0] || "#/";
+          if (path !== "#/" && path !== "#") return;
+          if (p.skipIfPassActive !== false && passActive()) return;
+          if (popupWasDismissed()) return;
+          const delay = Math.max(0, Number(p.delaySeconds) || 3) * 1000;
+          setTimeout(() => {
+            const nowPath = location.hash.split("?")[0] || "#/";
+            if (nowPath !== "#/" && nowPath !== "#") return;
+            if (p.skipIfPassActive !== false && passActive()) return;
+            if (popupWasDismissed()) return;
+            if (document.getElementById("house-popup-backdrop")) return;
+            const bd = document.createElement("div");
+            bd.id = "house-popup-backdrop";
+            bd.className = "house-popup-backdrop";
+            bd.setAttribute("role", "dialog");
+            bd.setAttribute("aria-modal", "true");
+            const media = p.image
+              ? `<div class="house-popup__media" style="background-image:url('${esc(p.image)}')"></div>`
+              : `<div class="house-popup__media" aria-hidden="true">PrepShelf</div>`;
+            bd.innerHTML = `<div class="house-popup">${media}
+              <div class="house-popup__body">
+                <button type="button" class="house-popup__close" data-action="close-popup" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                <h2 class="house-popup__title">${esc(p.title || "Get the All-Exam Pass")}</h2>
+                <p class="house-popup__text">${esc(p.text || "")}</p>
+                <a class="house-popup__cta" href="${esc(p.ctaUrl || "#/passes")}" data-action="popup-cta">${esc(p.ctaLabel || "See passes")} →</a>
+                <button type="button" class="house-popup__skip" data-action="close-popup">No thanks, I'll keep browsing</button>
+              </div></div>`;
+            document.body.appendChild(bd);
+            void bd.offsetWidth;
+            bd.classList.add("is-open");
+          }, delay);
+        }
+        document.addEventListener("click", (e) => {
+          const el = e.target.closest('[data-action="close-popup"]');
+          if (el) {
+            dismissPopup();
+            return;
+          }
+          const cta = e.target.closest('[data-action="popup-cta"]');
+          if (cta) {
+            try {
+              sessionStorage.setItem(POPUP_DISMISSED_KEY, String(Date.now()));
+            } catch (err) {}
+          }
+        });
+
+        /* ============================================================
+           ROUTER
+        ============================================================ */
         const ROUTES = [
           [/^\/$/, () => viewHome()],
           [/^\/materials$/, (m, q) => viewMaterials(q)],
@@ -2972,6 +3365,7 @@
           hydrateAds();
           if (document.getElementById("g-slot")) mountGoogle();
           window.scrollTo(0, 0);
+          if (path === "/") mountPopupAd();
         }
         function refreshResults() {
           const t = $("#results");
@@ -2997,11 +3391,7 @@
           try {
             const res = await fetch(
               "/api/customer/materials/" + encodeURIComponent(id) + "/download",
-              {
-                headers: {
-                  authorization: "Bearer " + userAuth._getToken(),
-                },
-              },
+              { headers: { authorization: "Bearer " + userAuth._getToken() } },
             );
             if (res.status === 401) {
               user = null;
@@ -3062,14 +3452,14 @@
           examGroup(el) {
             if (page.scope !== "home") return;
             page.group = el.dataset.group;
-            $("#exam-explorer").innerHTML = ExamExplorer();
+            const target = $("#exam-explorer");
+            if (target) target.innerHTML = ExamExplorer();
           },
           examSoon(el) {
             toast(el.dataset.name + " is coming soon.");
           },
           download(el) {
-            const id = el.dataset.id;
-            downloadMaterial(id, el);
+            downloadMaterial(el.dataset.id, el);
           },
           buyPass(el) {
             const planId = el.dataset.plan;
@@ -3096,9 +3486,8 @@
         };
         document.addEventListener("click", (e) => {
           const el = e.target.closest("[data-action]");
-          if (el && actions[el.dataset.action]) {
+          if (el && actions[el.dataset.action])
             actions[el.dataset.action](el, e);
-          }
           const menu = document.querySelector(".profile-menu");
           const dd = document.getElementById("profile-dropdown");
           if (dd && menu && !menu.contains(e.target)) {
@@ -3145,14 +3534,12 @@
             const password = form.elements.password.value || "";
             const btn = form.querySelector('button[type="submit"]');
             const orig = btn ? btn.textContent : "";
-
             if (mode === "signup" && name.length < 2)
               return toast("Please enter your name");
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
               return toast("Please enter a valid email");
             if (password.length < 6)
               return toast("Password must be at least 6 characters");
-
             if (btn) {
               btn.disabled = true;
               btn.textContent = "Please wait…";
